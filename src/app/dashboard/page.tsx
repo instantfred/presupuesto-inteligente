@@ -143,7 +143,12 @@ export default function DashboardPage() {
   }
 
   if (loading) {
-    return <div className="p-8 text-center text-zinc-500">Cargando tu presupuesto...</div>
+    return (
+      <div className="flex flex-col items-center justify-center py-20 gap-3">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-zinc-200 border-t-zinc-800" />
+        <p className="text-sm text-muted-foreground">Cargando tu presupuesto...</p>
+      </div>
+    )
   }
 
   // Calculations
@@ -206,53 +211,52 @@ export default function DashboardPage() {
     <div className="space-y-6">
       {/* Budget period selector */}
       {!activeBudget ? (
-        <Card className="bg-zinc-900 text-white border-0">
-          <CardHeader>
-            <CardTitle>Sin Presupuesto Activo</CardTitle>
-            <CardDescription className="text-zinc-400">Crea un período para empezar a asignar sobres.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Link href="/dashboard/budgets">
-              <Button className="bg-white text-black hover:bg-zinc-200">
-                Crear Presupuesto <ArrowRight className="ml-2 w-4 h-4" />
-              </Button>
-            </Link>
-          </CardContent>
-        </Card>
+        <div className="flex flex-col items-center justify-center py-16 px-6 text-center">
+          <div className="h-16 w-16 rounded-2xl bg-zinc-900 flex items-center justify-center mb-5">
+            <Wallet className="h-8 w-8 text-white" />
+          </div>
+          <h1 className="text-2xl font-bold mb-2">Crea tu primer presupuesto</h1>
+          <p className="text-muted-foreground mb-6 max-w-sm">Define un período y empieza a asignar cada peso a un sobre.</p>
+          <Link href="/dashboard/budgets">
+            <Button size="lg">
+              Comenzar <ArrowRight className="ml-2 w-4 h-4" />
+            </Button>
+          </Link>
+        </div>
       ) : (
         <>
           {/* Period header with switcher */}
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div className="relative">
               <button
                 onClick={() => setBudgetSelectorOpen(!budgetSelectorOpen)}
-                className="flex items-center gap-2 hover:opacity-80 transition-opacity"
+                className="flex items-center gap-2 group"
               >
-                <h1 className="text-2xl font-bold">{activeBudget.name}</h1>
-                {budgets.length > 1 && <ChevronDown className="w-5 h-5 text-zinc-400" />}
+                <h1 className="text-2xl font-bold tracking-tight">{activeBudget.name}</h1>
+                {budgets.length > 1 && <ChevronDown className="w-4 h-4 text-muted-foreground group-hover:text-foreground transition-colors" />}
               </button>
-              <p className="text-sm text-zinc-500 flex items-center gap-1 mt-0.5">
-                <Calendar className="w-3 h-3" />
-                {activeBudget.start_date} a {activeBudget.end_date}
-                <span className="ml-2 text-xs bg-zinc-200 px-2 py-0.5 rounded">
-                  {remainingDays} días restantes
+              <div className="flex items-center gap-2 mt-1">
+                <span className="text-sm text-muted-foreground flex items-center gap-1.5">
+                  <Calendar className="w-3.5 h-3.5" />
+                  {activeBudget.start_date} — {activeBudget.end_date}
                 </span>
-              </p>
+                <span className="text-xs font-medium text-muted-foreground bg-secondary px-2 py-0.5 rounded-full">
+                  {remainingDays}d restantes
+                </span>
+              </div>
 
               {budgetSelectorOpen && budgets.length > 1 && (
-                <div
-                  className="absolute top-full left-0 mt-2 bg-white border rounded-lg shadow-lg z-20 w-64"
-                >
+                <div className="absolute top-full left-0 mt-2 bg-card border rounded-xl shadow-xl z-20 w-72 overflow-hidden">
                   {budgets.map(b => (
                     <button
                       key={b.id}
                       onClick={() => switchBudget(b.id)}
-                      className={`w-full text-left px-4 py-3 hover:bg-zinc-50 first:rounded-t-lg last:rounded-b-lg transition-colors ${
-                        b.id === activeBudget.id ? 'bg-zinc-100 font-medium' : ''
+                      className={`w-full text-left px-4 py-3 hover:bg-secondary/80 transition-colors ${
+                        b.id === activeBudget.id ? 'bg-secondary font-medium' : ''
                       }`}
                     >
                       <span className="text-sm">{b.name}</span>
-                      <span className="block text-xs text-zinc-400">{b.start_date} a {b.end_date}</span>
+                      <span className="block text-xs text-muted-foreground mt-0.5">{b.start_date} — {b.end_date}</span>
                     </button>
                   ))}
                 </div>
@@ -268,40 +272,38 @@ export default function DashboardPage() {
             <div className="fixed inset-0 z-10" onClick={() => setBudgetSelectorOpen(false)} />
           )}
 
-          {/* Safe-to-Spend + Summary */}
-          <Card className="bg-gradient-to-br from-zinc-900 to-black text-white shadow-xl border-0 overflow-hidden relative">
-            <div className="absolute top-0 right-0 p-6 opacity-10">
-              <Wallet className="w-32 h-32" />
+          {/* Safe-to-Spend Hero */}
+          <div className="rounded-2xl bg-gradient-to-br from-zinc-900 via-zinc-900 to-zinc-800 text-white p-6 shadow-2xl shadow-zinc-900/20 overflow-hidden relative">
+            <div className="absolute -top-10 -right-10 w-40 h-40 bg-white/[0.03] rounded-full blur-2xl" />
+            <div className="absolute bottom-0 left-0 w-full h-px bg-gradient-to-r from-transparent via-white/10 to-transparent" />
+            <div className="relative">
+              <p className="text-xs text-zinc-400 font-medium uppercase tracking-widest mb-1">Límite Diario Seguro</p>
+              <div className="flex items-baseline gap-2">
+                <h2 className="text-4xl sm:text-5xl font-bold tracking-tight tabular-nums">{formatCurrency(safeToSpend, currency, decimals)}</h2>
+                <span className="text-zinc-500 text-sm font-medium">/ día</span>
+              </div>
+
+              <div className="mt-6 grid grid-cols-3 gap-4 pt-4 border-t border-white/10">
+                <div>
+                  <p className="text-[11px] text-zinc-500 uppercase tracking-wider mb-0.5">Balance</p>
+                  <p className="text-base font-semibold tabular-nums">{formatCurrency(availableBalance, currency, decimals)}</p>
+                </div>
+                <div>
+                  <p className="text-[11px] text-emerald-400/80 uppercase tracking-wider mb-0.5">Ingresos</p>
+                  <p className="text-base font-semibold tabular-nums">{formatCurrency(totalIncome, currency, decimals)}</p>
+                </div>
+                <div>
+                  <p className="text-[11px] text-red-400/80 uppercase tracking-wider mb-0.5">Gastos</p>
+                  <p className="text-base font-semibold tabular-nums">{formatCurrency(totalExpense, currency, decimals)}</p>
+                </div>
+              </div>
             </div>
-            <CardContent className="p-6">
-              <div className="space-y-1">
-                <p className="text-sm text-zinc-400 font-medium uppercase tracking-wider">Límite Diario Seguro</p>
-                <div className="flex items-end space-x-2">
-                  <h2 className="text-5xl font-bold">{formatCurrency(safeToSpend, currency, decimals)}</h2>
-                  <span className="mb-2 text-zinc-400">/ día</span>
-                </div>
-              </div>
-              <div className="mt-6 grid grid-cols-3 gap-4">
-                <div>
-                  <p className="text-xs text-zinc-400">Balance</p>
-                  <p className="text-lg font-semibold">{formatCurrency(availableBalance, currency, decimals)}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-green-400">Ingresos</p>
-                  <p className="text-lg font-semibold">{formatCurrency(totalIncome, currency, decimals)}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-red-400">Gastos</p>
-                  <p className="text-lg font-semibold">{formatCurrency(totalExpense, currency, decimals)}</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+          </div>
 
           {/* Envelopes Section */}
-          <div className="space-y-4">
+          <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold">Sobres</h2>
+              <h3 className="text-base font-semibold tracking-tight">Sobres</h3>
               {envelopes.length > 0 && (
                 <span className={`text-sm font-medium px-3 py-1 rounded-full ${
                   unassigned < 0 ? 'bg-red-100 text-red-700'
@@ -314,8 +316,8 @@ export default function DashboardPage() {
             </div>
 
             {totalIncome === 0 && (
-              <div className="flex items-center gap-2 p-3 bg-amber-50 border border-amber-200 text-amber-700 text-sm rounded-lg">
-                <AlertTriangle className="w-4 h-4 flex-shrink-0" />
+              <div className="flex items-center gap-2.5 p-3.5 bg-amber-50 border border-amber-200/60 text-amber-800 text-sm rounded-xl">
+                <AlertTriangle className="w-4 h-4 flex-shrink-0 text-amber-500" />
                 <span>Registra un ingreso para empezar a asignar sobres. <Link href="/dashboard/transactions/new" className="underline font-medium">Agregar ingreso</Link></span>
               </div>
             )}
@@ -395,7 +397,7 @@ export default function DashboardPage() {
 
                             {envelope && assigned > 0 && (
                               <div className="space-y-1">
-                                <div className="h-2 bg-zinc-100 rounded-full overflow-hidden">
+                                <div className="h-1.5 bg-zinc-100 rounded-full overflow-hidden">
                                   <div
                                     className={`h-full rounded-full transition-all ${barColor}`}
                                     style={{ width: `${Math.min(percentage, 100)}%` }}

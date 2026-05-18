@@ -113,7 +113,7 @@ export default function SavingsPage() {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="frequency">Ahorro de forma...</Label>
-                  <select id="frequency" name="frequency" className="flex h-10 w-full rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm" required
+                  <select id="frequency" name="frequency" required
                     onChange={(e) => setFrequency(e.target.value as any)}>
                     <option value="monthly">Mensual</option>
                     <option value="bi-weekly">Quincenal</option>

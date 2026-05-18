@@ -67,7 +67,7 @@ export default function CategoriesPage() {
 
   return (
     <div className="space-y-6">
-      <h2 className="text-3xl font-bold">Categorías</h2>
+      <h2 className="text-2xl font-bold tracking-tight">Categorías</h2>
       
       <div className="grid md:grid-cols-2 gap-6">
         <Card className={editingCategory ? "border-indigo-500 shadow-md" : ""}>
@@ -97,7 +97,7 @@ export default function CategoriesPage() {
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="type">Tipo</Label>
-                  <select id="type" name="type" className="flex h-10 w-full rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm" required defaultValue={editingCategory?.type || 'expense'}>
+                  <select id="type" name="type" required defaultValue={editingCategory?.type || 'expense'}>
                     <option value="expense">Gasto</option>
                     <option value="income">Ingreso</option>
                     <option value="transfer">Transferencia</option>
@@ -117,7 +117,7 @@ export default function CategoriesPage() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="parentId">Subcategoría de (Opcional)</Label>
-                <select id="parentId" name="parentId" className="flex h-10 w-full rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm" defaultValue={editingCategory?.parent_id || ''}>
+                <select id="parentId" name="parentId" defaultValue={editingCategory?.parent_id || ''}>
                   <option value="">Ninguna (Categoría Principal)</option>
                   {mainCategories.filter(c => c.id !== editingCategory?.id).map(cat => (
                     <option key={cat.id} value={cat.id}>{cat.name}</option>

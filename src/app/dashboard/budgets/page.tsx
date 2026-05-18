@@ -46,7 +46,7 @@ export default function BudgetsPage() {
 
   return (
     <div className="space-y-6">
-      <h2 className="text-3xl font-bold">Mis Presupuestos</h2>
+      <h2 className="text-2xl font-bold tracking-tight">Mis Presupuestos</h2>
       
       <div className="grid md:grid-cols-2 gap-6">
         <Card>
@@ -62,7 +62,7 @@ export default function BudgetsPage() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="frequency">Frecuencia</Label>
-                <select id="frequency" name="frequency" className="flex h-10 w-full rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm" required>
+                <select id="frequency" name="frequency" required>
                   <option value="monthly">Mensual</option>
                   <option value="bi-weekly">Quincenal (Días 1 y 15)</option>
                 </select>
@@ -79,12 +79,12 @@ export default function BudgetsPage() {
               </div>
 
               {state?.error && (
-                <div className="p-3 bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg">{state.error}</div>
+                <p className="text-sm text-destructive bg-destructive/10 px-3 py-2 rounded-lg">{state.error}</p>
               )}
               {state?.success && (
-                <div className="p-3 bg-green-50 border border-green-200 text-green-700 text-sm rounded-lg flex items-center gap-2">
+                <p className="text-sm text-emerald-700 bg-emerald-50 px-3 py-2 rounded-lg flex items-center gap-2">
                   <CheckCircle className="w-4 h-4" /> {state.success}
-                </div>
+                </p>
               )}
 
               <Button type="submit" className="w-full" disabled={isPending}>
@@ -107,17 +107,17 @@ export default function BudgetsPage() {
               <ul className="space-y-3">
                 {budgets.map(b => (
                   <li key={b.id}>
-                    <Link href={`/dashboard/budgets/${b.id}`} className="flex flex-col p-3 bg-zinc-50 rounded-lg border hover:border-zinc-400 hover:bg-zinc-100 transition-colors group">
-                      <div className="flex justify-between items-center mb-1">
-                        <span className="font-semibold">{b.name}</span>
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs uppercase bg-black text-white px-2 py-1 rounded">{b.frequency === 'monthly' ? 'Mensual' : 'Quincenal'}</span>
-                          <ChevronRight className="w-4 h-4 text-zinc-400 group-hover:text-black transition-colors" />
-                        </div>
+                    <Link href={`/dashboard/budgets/${b.id}`} className="flex items-center justify-between p-3.5 rounded-xl border border-border/60 hover:border-border hover:bg-secondary/50 transition-all group">
+                      <div>
+                        <span className="font-medium text-sm">{b.name}</span>
+                        <span className="flex items-center text-xs text-muted-foreground mt-0.5">
+                          <Calendar className="w-3 h-3 mr-1.5" />
+                          {b.start_date} — {b.end_date}
+                        </span>
                       </div>
-                      <div className="flex items-center text-xs text-zinc-500">
-                        <Calendar className="w-3 h-3 mr-1" />
-                        {b.start_date} a {b.end_date}
+                      <div className="flex items-center gap-2.5">
+                        <span className="text-[11px] font-medium uppercase text-muted-foreground bg-secondary px-2 py-0.5 rounded-md">{b.frequency === 'monthly' ? 'Mensual' : 'Quincenal'}</span>
+                        <ChevronRight className="w-4 h-4 text-muted-foreground/40 group-hover:text-foreground transition-colors" />
                       </div>
                     </Link>
                   </li>

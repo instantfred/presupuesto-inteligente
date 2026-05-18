@@ -22,7 +22,7 @@ export function SettingsForm({ initialCurrency, initialDecimals }: { initialCurr
         <form action={formAction} className="space-y-4 max-w-sm">
           <div className="space-y-2">
             <Label htmlFor="currency">Moneda</Label>
-            <select id="currency" name="currency" className="flex h-10 w-full rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm" defaultValue={initialCurrency}>
+            <select id="currency" name="currency" defaultValue={initialCurrency}>
               <option value="USD">Dólares (USD $)</option>
               <option value="CRC">Colones (CRC ₡)</option>
             </select>
@@ -30,7 +30,7 @@ export function SettingsForm({ initialCurrency, initialDecimals }: { initialCurr
 
           <div className="space-y-2">
             <Label htmlFor="decimals">Decimales</Label>
-            <select id="decimals" name="decimals" className="flex h-10 w-full rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm" defaultValue={initialDecimals}>
+            <select id="decimals" name="decimals" defaultValue={initialDecimals}>
               <option value="0">0 (Ej: $1,500)</option>
               <option value="2">2 (Ej: $1,500.00)</option>
             </select>

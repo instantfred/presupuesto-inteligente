@@ -5,7 +5,6 @@ import { usePathname } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/utils/supabase/client'
 import { logout } from '@/app/actions/auth'
-import { Button } from '@/components/ui/button'
 import {
   Wallet,
   ListPlus,
@@ -53,7 +52,7 @@ export function DashboardNav() {
   return (
     <>
       {/* Mobile Bottom Navigation */}
-      <nav className="fixed bottom-0 left-0 right-0 bg-white border-t border-zinc-200 flex justify-around items-center h-16 md:hidden z-50 px-2 pb-safe">
+      <nav className="fixed bottom-0 left-0 right-0 bg-white/80 backdrop-blur-xl border-t border-border/50 flex justify-around items-center h-16 md:hidden z-50 px-1 pb-safe">
         {mainLinks.map(link => {
           const Icon = link.icon
           const active = isActive(link.href)
@@ -61,19 +60,21 @@ export function DashboardNav() {
             <Link
               key={link.href}
               href={link.href}
-              className={`flex flex-col items-center justify-center w-full h-full transition-colors ${active ? 'text-black' : 'text-zinc-400 hover:text-zinc-600'}`}
+              className={`flex flex-col items-center justify-center w-full h-full transition-colors ${
+                active ? 'text-foreground' : 'text-muted-foreground/60'
+              }`}
             >
-              <Icon className="h-5 w-5 mb-1" />
-              <span className="text-[10px] font-medium">{link.label}</span>
+              <Icon className={`h-5 w-5 mb-0.5 ${active ? 'stroke-[2.5]' : ''}`} />
+              <span className={`text-[10px] ${active ? 'font-semibold' : 'font-medium'}`}>{link.label}</span>
             </Link>
           )
         })}
 
         {/* FAB */}
-        <div className="relative -top-5">
+        <div className="relative -top-4">
           <Link
             href="/dashboard/transactions/new"
-            className="flex items-center justify-center bg-black text-white h-14 w-14 rounded-full shadow-lg hover:scale-105 transition-transform"
+            className="flex items-center justify-center bg-zinc-900 text-white h-13 w-13 rounded-2xl shadow-lg shadow-zinc-900/30 hover:scale-105 active:scale-95 transition-transform"
           >
             <PlusCircle className="h-6 w-6" />
           </Link>
@@ -83,10 +84,10 @@ export function DashboardNav() {
         <button
           onClick={() => setMoreOpen(true)}
           className={`flex flex-col items-center justify-center w-full h-full transition-colors ${
-            secondaryLinks.some(l => isActive(l.href)) ? 'text-black' : 'text-zinc-400 hover:text-zinc-600'
+            secondaryLinks.some(l => isActive(l.href)) ? 'text-foreground' : 'text-muted-foreground/60'
           }`}
         >
-          <MoreHorizontal className="h-5 w-5 mb-1" />
+          <MoreHorizontal className="h-5 w-5 mb-0.5" />
           <span className="text-[10px] font-medium">Más</span>
         </button>
       </nav>
@@ -94,17 +95,12 @@ export function DashboardNav() {
       {/* Mobile "More" sheet */}
       {moreOpen && (
         <div className="fixed inset-0 z-[60] md:hidden" onClick={() => setMoreOpen(false)}>
-          <div className="absolute inset-0 bg-black/30" />
+          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
           <div
-            className="absolute bottom-0 left-0 right-0 bg-white rounded-t-2xl p-4 pb-8 space-y-1"
+            className="absolute bottom-0 left-0 right-0 bg-card rounded-t-3xl p-5 pb-10 space-y-1 animate-in slide-in-from-bottom duration-200"
             onClick={e => e.stopPropagation()}
           >
-            <div className="flex justify-between items-center mb-3">
-              <span className="font-semibold text-sm">Más opciones</span>
-              <button onClick={() => setMoreOpen(false)} className="p-1 text-zinc-400 hover:text-black">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+            <div className="w-10 h-1 bg-border rounded-full mx-auto mb-4" />
             {secondaryLinks.map(link => {
               const Icon = link.icon
               const active = isActive(link.href)
@@ -113,8 +109,8 @@ export function DashboardNav() {
                   key={link.href}
                   href={link.href}
                   onClick={() => setMoreOpen(false)}
-                  className={`flex items-center gap-3 p-3 rounded-lg transition-colors ${
-                    active ? 'bg-zinc-100 text-black font-medium' : 'text-zinc-600 hover:bg-zinc-50'
+                  className={`flex items-center gap-3 p-3.5 rounded-xl transition-colors ${
+                    active ? 'bg-secondary text-foreground font-medium' : 'text-muted-foreground hover:bg-secondary/50'
                   }`}
                 >
                   <Icon className="h-5 w-5" />
@@ -122,14 +118,14 @@ export function DashboardNav() {
                 </Link>
               )
             })}
-            <div className="border-t pt-3 mt-3">
+            <div className="border-t border-border/50 pt-4 mt-3">
               {email && (
-                <p className="text-xs text-zinc-400 px-3 mb-2 truncate">{email}</p>
+                <p className="text-xs text-muted-foreground px-3.5 mb-2 truncate">{email}</p>
               )}
               <form action={logout}>
                 <button
                   type="submit"
-                  className="flex items-center gap-3 p-3 rounded-lg text-zinc-600 hover:bg-zinc-50 w-full"
+                  className="flex items-center gap-3 p-3.5 rounded-xl text-muted-foreground hover:bg-secondary/50 w-full transition-colors"
                 >
                   <LogOut className="h-5 w-5" />
                   Cerrar sesión
@@ -141,44 +137,50 @@ export function DashboardNav() {
       )}
 
       {/* Desktop Sidebar */}
-      <nav className="hidden md:flex fixed left-0 top-0 bottom-0 w-64 bg-white border-r flex-col p-4">
-        <div className="font-bold text-xl mb-8 flex items-center">
-          <Wallet className="mr-2" /> Presupuesto
+      <nav className="hidden md:flex fixed left-0 top-0 bottom-0 w-64 bg-card border-r border-border/50 flex-col p-5">
+        <div className="flex items-center gap-2.5 mb-10">
+          <div className="h-9 w-9 bg-zinc-900 rounded-xl flex items-center justify-center">
+            <Wallet className="h-4.5 w-4.5 text-white" />
+          </div>
+          <span className="font-bold text-lg tracking-tight">Presupuesto</span>
         </div>
 
-        <div className="flex flex-col space-y-1 flex-1">
+        <div className="flex flex-col gap-1 flex-1">
           {allLinks.map((link, i) => {
             const Icon = link.icon
             const active = isActive(link.href)
             return (
               <div key={link.href}>
                 {i === mainLinks.length && (
-                  <div className="border-t my-3" />
+                  <div className="border-t border-border/50 my-3" />
                 )}
                 <Link
                   href={link.href}
-                  className={`flex items-center p-3 rounded-lg transition-colors ${
+                  className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-all ${
                     active
-                      ? 'bg-zinc-900 text-white font-medium'
-                      : 'text-zinc-600 hover:bg-zinc-100'
+                      ? 'bg-zinc-900 text-white font-medium shadow-sm'
+                      : 'text-muted-foreground hover:text-foreground hover:bg-secondary'
                   }`}
                 >
-                  <Icon className="h-5 w-5 mr-3" /> {link.label}
+                  <Icon className="h-[18px] w-[18px]" /> {link.label}
                 </Link>
               </div>
             )
           })}
         </div>
 
-        {/* User section at bottom */}
-        <div className="border-t pt-4 mt-4">
+        {/* User section */}
+        <div className="border-t border-border/50 pt-4">
           {email && (
-            <p className="text-xs text-zinc-400 truncate mb-2 px-3">{email}</p>
+            <p className="text-xs text-muted-foreground truncate mb-2 px-3">{email}</p>
           )}
           <form action={logout}>
-            <Button variant="ghost" size="sm" type="submit" className="w-full justify-start text-zinc-500 hover:text-zinc-800">
-              <LogOut className="h-4 w-4 mr-2" /> Cerrar sesión
-            </Button>
+            <button
+              type="submit"
+              className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-muted-foreground hover:text-foreground hover:bg-secondary w-full transition-colors"
+            >
+              <LogOut className="h-[18px] w-[18px]" /> Cerrar sesión
+            </button>
           </form>
         </div>
       </nav>

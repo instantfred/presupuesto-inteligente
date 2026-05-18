@@ -102,7 +102,7 @@ export default function EditTransactionPage() {
                 <select 
                   id="type" 
                   name="type" 
-                  className="flex h-10 w-full rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm" 
+                  
                   required
                   value={selectedType}
                   onChange={(e) => {
@@ -123,7 +123,7 @@ export default function EditTransactionPage() {
 
             <div className="space-y-2">
               <Label htmlFor="budgetId">Presupuesto</Label>
-              <select id="budgetId" name="budgetId" className="flex h-10 w-full rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm" required defaultValue={transaction.budget_id}>
+              <select id="budgetId" name="budgetId" required defaultValue={transaction.budget_id}>
                 {budgets.map((b: any) => (
                   <option key={b.id} value={b.id}>{b.name} ({b.start_date} → {b.end_date})</option>
                 ))}
@@ -137,7 +137,7 @@ export default function EditTransactionPage() {
                 <Label htmlFor="mainCategory">Categoría Principal</Label>
                 <select 
                   id="mainCategory" 
-                  className="flex h-10 w-full rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm" 
+                  
                   required
                   value={selectedMainCategory}
                   onChange={(e) => {
@@ -155,9 +155,8 @@ export default function EditTransactionPage() {
 
               <div className="space-y-2">
                 <Label htmlFor="subCategory">Subcategoría</Label>
-                <select 
-                  id="subCategory" 
-                  className="flex h-10 w-full rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm"
+                <select
+                  id="subCategory"
                   value={selectedSubCategory}
                   onChange={(e) => setSelectedSubCategory(e.target.value)}
                   disabled={filteredSubCategories.length === 0}
