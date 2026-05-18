@@ -7,7 +7,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { createBudget } from '@/app/actions/budgets'
-import { Calendar, CheckCircle } from 'lucide-react'
+import { Calendar, CheckCircle, ChevronRight } from 'lucide-react'
+import Link from 'next/link'
 
 export default function BudgetsPage() {
   const [state, formAction, isPending] = useActionState(createBudget, null)
@@ -105,15 +106,20 @@ export default function BudgetsPage() {
             ) : (
               <ul className="space-y-3">
                 {budgets.map(b => (
-                  <li key={b.id} className="flex flex-col p-3 bg-zinc-50 rounded-lg border">
-                    <div className="flex justify-between items-center mb-1">
-                      <span className="font-semibold">{b.name}</span>
-                      <span className="text-xs uppercase bg-black text-white px-2 py-1 rounded">{b.frequency === 'monthly' ? 'Mensual' : 'Quincenal'}</span>
-                    </div>
-                    <div className="flex items-center text-xs text-zinc-500">
-                      <Calendar className="w-3 h-3 mr-1" />
-                      {b.start_date} a {b.end_date}
-                    </div>
+                  <li key={b.id}>
+                    <Link href={`/dashboard/budgets/${b.id}`} className="flex flex-col p-3 bg-zinc-50 rounded-lg border hover:border-zinc-400 hover:bg-zinc-100 transition-colors group">
+                      <div className="flex justify-between items-center mb-1">
+                        <span className="font-semibold">{b.name}</span>
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs uppercase bg-black text-white px-2 py-1 rounded">{b.frequency === 'monthly' ? 'Mensual' : 'Quincenal'}</span>
+                          <ChevronRight className="w-4 h-4 text-zinc-400 group-hover:text-black transition-colors" />
+                        </div>
+                      </div>
+                      <div className="flex items-center text-xs text-zinc-500">
+                        <Calendar className="w-3 h-3 mr-1" />
+                        {b.start_date} a {b.end_date}
+                      </div>
+                    </Link>
                   </li>
                 ))}
               </ul>
