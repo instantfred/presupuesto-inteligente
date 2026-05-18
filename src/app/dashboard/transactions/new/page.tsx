@@ -1,0 +1,195 @@
+'use client'
+
+import { useActionState, useEffect, useState } from 'react'
+import { createClient } from '@/utils/supabase/client'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { createTransaction } from '@/app/actions/transactions'
+import Link from 'next/link'
+
+export default function NewTransactionPage() {
+  const [state, formAction, isPending] = useActionState(createTransaction, null)
+  const [budgets, setBudgets] = useState<any[]>([])
+  const [categories, setCategories] = useState<any[]>([])
+  const [loading, setLoading] = useState(true)
+
+  const [selectedType, setSelectedType] = useState('expense')
+  const [selectedMainCategory, setSelectedMainCategory] = useState('')
+  const [selectedSubCategory, setSelectedSubCategory] = useState('')
+
+  useEffect(() => {
+    async function loadData() {
+      const supabase = createClient()
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) return
+
+      const { data: groupId } = await supabase.rpc('ensure_user_group')
+      if (!groupId) { setLoading(false); return }
+
+      const [budgetsRes, categoriesRes] = await Promise.all([
+        supabase.from('budgets').select('*').eq('group_id', groupId).order('start_date', { ascending: false }),
+        supabase.from('categories').select('*').eq('group_id', groupId).order('name')
+      ])
+
+      setBudgets(budgetsRes.data || [])
+      setCategories(categoriesRes.data || [])
+      setLoading(false)
+    }
+    loadData()
+  }, [])
+
+  const filteredMainCategories = categories.filter(c => c.type === selectedType && !c.parent_id)
+  const filteredSubCategories = categories.filter(c => c.parent_id === selectedMainCategory)
+
+  // Ensure selected categories are valid when lists change
+  useEffect(() => {
+    if (filteredMainCategories.length > 0 && !filteredMainCategories.find(c => c.id === selectedMainCategory)) {
+      setSelectedMainCategory(filteredMainCategories[0].id)
+    } else if (filteredMainCategories.length === 0) {
+      setSelectedMainCategory('')
+    }
+  }, [selectedType, categories])
+
+  useEffect(() => {
+    if (filteredSubCategories.length > 0 && !filteredSubCategories.find(c => c.id === selectedSubCategory)) {
+      setSelectedSubCategory('') // Default to 'ninguna'
+    } else if (filteredSubCategories.length === 0) {
+      setSelectedSubCategory('')
+    }
+  }, [selectedMainCategory, categories])
+
+  if (loading) {
+    return <div className="p-8 text-center text-zinc-500">Cargando...</div>
+  }
+
+  if (budgets.length === 0) {
+    return (
+      <div className="text-center py-20">
+        <h2 className="text-2xl font-bold mb-4">No hay presupuestos activos</h2>
+        <p className="text-zinc-500 mb-6">Necesitas crear un presupuesto antes de registrar movimientos.</p>
+        <Link href="/dashboard/budgets">
+          <Button>Crear mi primer presupuesto</Button>
+        </Link>
+      </div>
+    )
+  }
+
+  if (categories.length === 0) {
+    return (
+      <div className="text-center py-20">
+        <h2 className="text-2xl font-bold mb-4">No hay categorías</h2>
+        <p className="text-zinc-500 mb-6">Necesitas crear al menos una categoría (ej. Sueldo, Supermercado).</p>
+        <Link href="/dashboard/categories">
+          <Button>Crear mi primera categoría</Button>
+        </Link>
+      </div>
+    )
+  }
+
+  const today = new Date().toISOString().split('T')[0]
+
+  const finalCategoryId = selectedSubCategory || selectedMainCategory
+
+  return (
+    <div className="max-w-md mx-auto space-y-6">
+      <h2 className="text-3xl font-bold">Nuevo Movimiento</h2>
+      
+      <Card>
+        <CardHeader>
+          <CardTitle>Registrar Ingreso / Gasto</CardTitle>
+          <CardDescription>Asigna el movimiento a una categoría</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form action={formAction} className="space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="type">Tipo</Label>
+                <select 
+                  id="type" 
+                  name="type" 
+                  className="flex h-10 w-full rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm" 
+                  required
+                  value={selectedType}
+                  onChange={(e) => setSelectedType(e.target.value)}
+                >
+                  <option value="expense">Gasto</option>
+                  <option value="income">Ingreso</option>
+                </select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="amount">Monto</Label>
+                <Input id="amount" name="amount" type="number" step="0.01" min="0" required placeholder="0.00" />
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="budgetId">Presupuesto</Label>
+              <select id="budgetId" name="budgetId" className="flex h-10 w-full rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm" required>
+                {budgets.map((b: any) => (
+                  <option key={b.id} value={b.id}>{b.name} ({b.start_date} → {b.end_date})</option>
+                ))}
+              </select>
+            </div>
+
+            <input type="hidden" name="categoryId" value={finalCategoryId} />
+
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="mainCategory">Categoría Principal</Label>
+                <select 
+                  id="mainCategory" 
+                  className="flex h-10 w-full rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm" 
+                  required
+                  value={selectedMainCategory}
+                  onChange={(e) => setSelectedMainCategory(e.target.value)}
+                  disabled={filteredMainCategories.length === 0}
+                >
+                  {filteredMainCategories.length === 0 && <option value="">Sin categorías</option>}
+                  {filteredMainCategories.map((c: any) => (
+                    <option key={c.id} value={c.id}>{c.icon && `${c.icon} `}{c.name}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="subCategory">Subcategoría</Label>
+                <select 
+                  id="subCategory" 
+                  className="flex h-10 w-full rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm"
+                  value={selectedSubCategory}
+                  onChange={(e) => setSelectedSubCategory(e.target.value)}
+                  disabled={filteredSubCategories.length === 0}
+                >
+                  <option value="">Ninguna</option>
+                  {filteredSubCategories.map((c: any) => (
+                    <option key={c.id} value={c.id}>{c.icon && `${c.icon} `}{c.name}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="date">Fecha</Label>
+              <Input id="date" name="date" type="date" required defaultValue={today} />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="detail">Detalle (Opcional)</Label>
+              <Input id="detail" name="detail" placeholder="Ej: Compra en Walmart" />
+            </div>
+
+            {state?.error && (
+              <div className="p-3 bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg">{state.error}</div>
+            )}
+
+            <Button type="submit" className="w-full" disabled={isPending}>
+              {isPending ? 'Guardando...' : 'Guardar Movimiento'}
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+    </div>
+  )
+}
