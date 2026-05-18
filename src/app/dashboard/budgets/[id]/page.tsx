@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input'
 import { upsertEnvelope, deleteEnvelope } from '@/app/actions/envelopes'
 import { formatCurrency } from '@/utils/currency'
 import { ArrowLeft, Calendar, Trash2, AlertTriangle, CheckCircle2, Wallet } from 'lucide-react'
+import { useConfirm } from '@/components/confirm-dialog'
 
 type Category = {
   id: string
@@ -45,6 +46,7 @@ export default function BudgetDetailPage() {
   const [editingAmounts, setEditingAmounts] = useState<Record<string, string>>({})
   const [savingId, setSavingId] = useState<string | null>(null)
   const [totalIncome, setTotalIncome] = useState(0)
+  const confirm = useConfirm()
 
   async function loadData() {
     const supabase = createClient()
@@ -130,7 +132,13 @@ export default function BudgetDetailPage() {
   }
 
   async function handleDeleteEnvelope(envelopeId: string) {
-    if (!window.confirm('¿Eliminar este sobre? El monto asignado se liberará.')) return
+    const ok = await confirm({
+      title: '¿Eliminar este sobre?',
+      description: 'El monto asignado se liberará.',
+      confirmLabel: 'Eliminar',
+      variant: 'danger',
+    })
+    if (!ok) return
     await deleteEnvelope(envelopeId, budgetId)
     await loadData()
   }

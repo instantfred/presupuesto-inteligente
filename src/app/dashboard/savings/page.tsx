@@ -30,6 +30,7 @@ import {
   ChevronUp,
 } from 'lucide-react'
 import { formatCurrency } from '@/utils/currency'
+import { useConfirm } from '@/components/confirm-dialog'
 
 type Goal = {
   id: string
@@ -73,6 +74,7 @@ export default function SavingsPage() {
   const [contributingGoalId, setContributingGoalId] = useState<string | null>(null)
   const [expandedGoalId, setExpandedGoalId] = useState<string | null>(null)
   const [showArchived, setShowArchived] = useState(false)
+  const confirm = useConfirm()
 
   async function loadData() {
     const supabase = createClient()
@@ -161,13 +163,24 @@ export default function SavingsPage() {
   }
 
   async function handleDelete(goal: Goal) {
-    if (!window.confirm(`¿Eliminar la meta "${goal.name}" y todos sus aportes?`)) return
+    const ok = await confirm({
+      title: `¿Eliminar "${goal.name}"?`,
+      description: 'Se eliminarán todos los aportes asociados. Esta acción no se puede deshacer.',
+      confirmLabel: 'Eliminar',
+      variant: 'danger',
+    })
+    if (!ok) return
     await deleteSavingsGoal(goal.id)
     await loadData()
   }
 
   async function handleComplete(goal: Goal) {
-    if (!window.confirm(`¿Marcar "${goal.name}" como completada?`)) return
+    const ok = await confirm({
+      title: `¿Completar "${goal.name}"?`,
+      description: 'La meta se marcará como lograda. Luego podrás archivarla.',
+      confirmLabel: 'Completar',
+    })
+    if (!ok) return
     await completeSavingsGoal(goal.id)
     await loadData()
   }
@@ -178,7 +191,13 @@ export default function SavingsPage() {
   }
 
   async function handleDeleteContribution(id: string) {
-    if (!window.confirm('¿Eliminar este aporte?')) return
+    const ok = await confirm({
+      title: '¿Eliminar este aporte?',
+      description: 'El monto se descontará del progreso de la meta.',
+      confirmLabel: 'Eliminar',
+      variant: 'danger',
+    })
+    if (!ok) return
     await deleteContribution(id)
     await loadData()
   }

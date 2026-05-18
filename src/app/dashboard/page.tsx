@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react'
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts'
 import { formatCurrency } from '@/utils/currency'
 import { upsertEnvelope, deleteEnvelope } from '@/app/actions/envelopes'
+import { useConfirm } from '@/components/confirm-dialog'
 
 type Category = {
   id: string
@@ -38,6 +39,7 @@ export default function DashboardPage() {
   const [editingAmounts, setEditingAmounts] = useState<Record<string, string>>({})
   const [savingId, setSavingId] = useState<string | null>(null)
   const [budgetSelectorOpen, setBudgetSelectorOpen] = useState(false)
+  const confirm = useConfirm()
 
   async function loadData(budgetId?: string) {
     const supabase = createClient()
@@ -137,7 +139,13 @@ export default function DashboardPage() {
 
   async function handleDeleteEnvelope(envelopeId: string) {
     if (!activeBudget) return
-    if (!window.confirm('¿Eliminar este sobre? El monto asignado se liberará.')) return
+    const ok = await confirm({
+      title: '¿Eliminar este sobre?',
+      description: 'El monto asignado se liberará.',
+      confirmLabel: 'Eliminar',
+      variant: 'danger',
+    })
+    if (!ok) return
     await deleteEnvelope(envelopeId, activeBudget.id)
     await loadData(activeBudget.id)
   }
@@ -171,7 +179,7 @@ export default function DashboardPage() {
     const endDate = new Date(activeBudget.end_date)
     remainingDays = Math.ceil((endDate.getTime() - today.getTime()) / (1000 * 3600 * 24))
     if (remainingDays < 1) remainingDays = 1
-    safeToSpend = availableBalance / remainingDays
+    safeToSpend = Math.max(0, availableBalance / remainingDays)
   }
 
   // Envelope calculations

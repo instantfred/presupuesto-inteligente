@@ -1,13 +1,16 @@
 import { ReactNode } from 'react'
 import { DashboardNav } from '@/components/dashboard-nav'
+import { ConfirmProvider } from '@/components/confirm-dialog'
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="min-h-screen bg-zinc-50 pb-20 md:pb-0">
-      <main className="max-w-4xl mx-auto p-4 md:p-8 md:ml-64">
-        {children}
-      </main>
-      <DashboardNav />
-    </div>
+    <ConfirmProvider>
+      <div className="min-h-screen bg-zinc-50 pb-20 md:pb-0">
+        <main className="max-w-4xl mx-auto p-4 md:p-8 md:ml-64">
+          {children}
+        </main>
+        <DashboardNav />
+      </div>
+    </ConfirmProvider>
   )
 }

@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { createCategory, updateCategory, deleteCategory } from '@/app/actions/categories'
 import { CheckCircle, Edit2, Trash2, X } from 'lucide-react'
+import { useConfirm } from '@/components/confirm-dialog'
 
 export default function CategoriesPage() {
   const [createState, createAction, isCreating] = useActionState(createCategory, null)
@@ -16,6 +17,8 @@ export default function CategoriesPage() {
   const [categories, setCategories] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [editingCategory, setEditingCategory] = useState<any>(null)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+  const confirm = useConfirm()
 
   async function loadCategories() {
     const supabase = createClient()
@@ -49,13 +52,19 @@ export default function CategoriesPage() {
   }, [createState, updateState])
 
   const handleDelete = async (id: string, name: string) => {
-    if (window.confirm(`¿Estás seguro de eliminar la categoría "${name}"? Se perderá la referencia en las transacciones asociadas.`)) {
-      const res = await deleteCategory(id)
-      if (res.error) {
-        alert(res.error)
-      } else {
-        loadCategories()
-      }
+    const ok = await confirm({
+      title: `¿Eliminar "${name}"?`,
+      description: 'Se perderá la referencia en las transacciones asociadas.',
+      confirmLabel: 'Eliminar',
+      variant: 'danger',
+    })
+    if (!ok) return
+    setDeleteError(null)
+    const res = await deleteCategory(id)
+    if (res.error) {
+      setDeleteError(res.error)
+    } else {
+      loadCategories()
     }
   }
 
@@ -146,6 +155,9 @@ export default function CategoriesPage() {
             <CardTitle>Tus Categorías</CardTitle>
           </CardHeader>
           <CardContent>
+            {deleteError && (
+              <p className="text-sm text-destructive bg-destructive/10 px-3 py-2 rounded-lg mb-3">{deleteError}</p>
+            )}
             {loading ? (
               <p className="text-sm text-zinc-500 text-center py-4">Cargando...</p>
             ) : mainCategories.length === 0 ? (
