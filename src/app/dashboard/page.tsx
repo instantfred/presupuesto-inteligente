@@ -492,7 +492,7 @@ export default function DashboardPage() {
                 <CardTitle className="text-lg">Distribución de Gastos</CardTitle>
               </CardHeader>
               <CardContent className="h-[220px]">
-                <ResponsiveContainer width="100%" height="100%">
+                <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
                   <PieChart>
                     <Pie
                       data={pieData}
