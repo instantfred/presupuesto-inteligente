@@ -1,4 +1,4 @@
-const CACHE_NAME = 'presupuesto-v1'
+const CACHE_NAME = 'presupuesto-v2'
 
 // Install — cache app shell
 self.addEventListener('install', (event) => {

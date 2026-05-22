@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/utils/supabase/client'
 import { logout } from '@/app/actions/auth'
+import Image from 'next/image'
 import {
   Wallet,
   ListPlus,
@@ -51,6 +52,12 @@ export function DashboardNav() {
 
   return (
     <>
+      {/* Mobile Top Bar */}
+      <header className="fixed top-0 left-0 right-0 bg-white/80 backdrop-blur-xl border-b border-border/50 flex items-center gap-2.5 h-12 md:hidden z-50 px-4 pt-safe">
+        <Image src="/icon-192.png" alt="Presupuesto" width={28} height={28} className="rounded-lg" />
+        <span className="font-heading font-bold text-sm tracking-tight">Presupuesto Inteligente</span>
+      </header>
+
       {/* Mobile Bottom Navigation */}
       <nav className="fixed bottom-0 left-0 right-0 bg-white/80 backdrop-blur-xl border-t border-border/50 flex justify-around items-center h-16 md:hidden z-50 px-1 pb-safe">
         {mainLinks.map(link => {
@@ -139,8 +146,8 @@ export function DashboardNav() {
       {/* Desktop Sidebar */}
       <nav className="hidden md:flex fixed left-0 top-0 bottom-0 w-64 bg-card border-r border-border/50 flex-col p-5">
         <div className="flex items-center gap-2.5 mb-10">
-          <div className="h-9 w-9 bg-zinc-900 rounded-xl flex items-center justify-center">
-            <Wallet className="h-4.5 w-4.5 text-white" />
+          <div className="h-9 w-9 bg-zinc-900 rounded-xl flex items-center justify-center overflow-hidden">
+            <Image src="/icon-192.png" alt="Presupuesto" width={36} height={36} className="object-contain" />
           </div>
           <span className="font-bold text-lg tracking-tight">Presupuesto</span>
         </div>
