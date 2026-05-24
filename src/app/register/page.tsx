@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import Link from 'next/link'
-import { Wallet } from 'lucide-react'
+import Image from 'next/image'
 
 export default function RegisterPage() {
   const [error, setError] = useState<string | null>(null)
@@ -26,8 +26,8 @@ export default function RegisterPage() {
     <div className="min-h-screen flex flex-col items-center justify-center bg-background p-4">
       <div className="w-full max-w-sm space-y-8">
         <div className="flex flex-col items-center text-center space-y-3">
-          <div className="h-12 w-12 bg-zinc-900 rounded-2xl flex items-center justify-center shadow-lg shadow-zinc-900/20">
-            <Wallet className="h-6 w-6 text-white" />
+          <div className="h-12 w-12 bg-zinc-900 rounded-2xl flex items-center justify-center shadow-lg shadow-zinc-900/20 overflow-hidden">
+            <Image src="/icon-192.png" alt="Presupuesto" width={48} height={48} className="object-contain" />
           </div>
           <div>
             <h1 className="text-2xl font-bold tracking-tight">Crear cuenta</h1>

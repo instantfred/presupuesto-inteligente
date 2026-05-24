@@ -35,8 +35,10 @@ export async function updateSession(request: NextRequest) {
   } = await supabase.auth.getUser()
 
   // Protected routes
-  const isAuthRoute = request.nextUrl.pathname.startsWith('/login') || request.nextUrl.pathname.startsWith('/register')
-  const isAuthCallback = request.nextUrl.pathname.startsWith('/auth/callback')
+  const isAuthRoute = request.nextUrl.pathname.startsWith('/login')
+    || request.nextUrl.pathname.startsWith('/register')
+    || request.nextUrl.pathname.startsWith('/forgot-password')
+  const isAuthCallback = request.nextUrl.pathname.startsWith('/auth/')
 
   if (!user && !isAuthRoute && !isAuthCallback) {
     // no user, potentially respond by redirecting the user to the login page
