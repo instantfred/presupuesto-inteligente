@@ -15,6 +15,16 @@ export default function RegisterPage() {
   async function handleSubmit(formData: FormData) {
     setLoading(true)
     setError(null)
+
+    const password = formData.get('password') as string
+    const confirmPassword = formData.get('confirmPassword') as string
+
+    if (password !== confirmPassword) {
+      setError('Las contraseñas no coinciden.')
+      setLoading(false)
+      return
+    }
+
     const result = await signup(formData)
     if (result?.error) {
       setError(result.error)
@@ -46,7 +56,11 @@ export default function RegisterPage() {
           </div>
           <div className="space-y-2">
             <Label htmlFor="password">Contraseña</Label>
-            <Input id="password" name="password" type="password" required minLength={6} className="h-10" />
+            <Input id="password" name="password" type="password" placeholder="Mínimo 6 caracteres" required minLength={6} className="h-10" />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="confirmPassword">Confirmar contraseña</Label>
+            <Input id="confirmPassword" name="confirmPassword" type="password" placeholder="Repite tu contraseña" required minLength={6} className="h-10" />
           </div>
 
           {error && (
