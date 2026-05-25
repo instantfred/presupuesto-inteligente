@@ -35,7 +35,7 @@ export default function EditTransactionPage() {
       if (!groupId) { setLoading(false); return }
 
       const [budgetsRes, categoriesRes, txRes] = await Promise.all([
-        supabase.from('budgets').select('*').eq('group_id', groupId).order('start_date', { ascending: false }),
+        supabase.from('budgets').select('*').eq('group_id', groupId).eq('archived', false).order('start_date', { ascending: false }),
         supabase.from('categories').select('*').eq('group_id', groupId).order('name'),
         supabase.from('transactions').select('*').eq('id', transactionId).eq('group_id', groupId).single()
       ])

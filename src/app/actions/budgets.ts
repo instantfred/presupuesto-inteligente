@@ -49,3 +49,63 @@ export async function createBudget(prevState: any, formData: FormData) {
     return { error: error.message }
   }
 }
+
+export async function archiveBudget(budgetId: string) {
+  try {
+    const { groupId, supabase } = await getUserGroupId()
+
+    const { error } = await supabase
+      .from('budgets')
+      .update({ archived: true })
+      .eq('id', budgetId)
+      .eq('group_id', groupId)
+
+    if (error) return { error: error.message }
+
+    revalidatePath('/dashboard/budgets')
+    revalidatePath('/dashboard')
+    return { success: true }
+  } catch (error: any) {
+    return { error: error.message }
+  }
+}
+
+export async function unarchiveBudget(budgetId: string) {
+  try {
+    const { groupId, supabase } = await getUserGroupId()
+
+    const { error } = await supabase
+      .from('budgets')
+      .update({ archived: false })
+      .eq('id', budgetId)
+      .eq('group_id', groupId)
+
+    if (error) return { error: error.message }
+
+    revalidatePath('/dashboard/budgets')
+    revalidatePath('/dashboard')
+    return { success: true }
+  } catch (error: any) {
+    return { error: error.message }
+  }
+}
+
+export async function deleteBudget(budgetId: string) {
+  try {
+    const { groupId, supabase } = await getUserGroupId()
+
+    const { error } = await supabase
+      .from('budgets')
+      .delete()
+      .eq('id', budgetId)
+      .eq('group_id', groupId)
+
+    if (error) return { error: error.message }
+
+    revalidatePath('/dashboard/budgets')
+    revalidatePath('/dashboard')
+    return { success: true }
+  } catch (error: any) {
+    return { error: error.message }
+  }
+}

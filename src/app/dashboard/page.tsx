@@ -68,6 +68,7 @@ export default function DashboardPage() {
       .from('budgets')
       .select('*')
       .eq('group_id', groupId)
+      .eq('archived', false)
       .order('start_date', { ascending: false })
 
     setBudgets(allBudgets || [])

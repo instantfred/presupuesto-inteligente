@@ -6,14 +6,26 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { createBudget } from '@/app/actions/budgets'
-import { Calendar, CheckCircle, ChevronRight } from 'lucide-react'
+import { createBudget, archiveBudget, unarchiveBudget, deleteBudget } from '@/app/actions/budgets'
+import { useConfirm } from '@/components/confirm-dialog'
+import {
+  Calendar,
+  CheckCircle,
+  ChevronRight,
+  Archive,
+  ArchiveRestore,
+  Trash2,
+  ChevronDown,
+} from 'lucide-react'
 import Link from 'next/link'
 
 export default function BudgetsPage() {
   const [state, formAction, isPending] = useActionState(createBudget, null)
   const [budgets, setBudgets] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
+  const [archivedOpen, setArchivedOpen] = useState(false)
+  const [actionLoading, setActionLoading] = useState<string | null>(null)
+  const confirm = useConfirm()
 
   async function loadBudgets() {
     const supabase = createClient()
@@ -37,17 +49,113 @@ export default function BudgetsPage() {
     loadBudgets()
   }, [])
 
-  // Reload list when action succeeds
   useEffect(() => {
     if (state?.success) {
       loadBudgets()
     }
   }, [state])
 
+  const activeBudgets = budgets.filter(b => !b.archived)
+  const archivedBudgets = budgets.filter(b => b.archived)
+
+  async function handleArchive(budget: any) {
+    const ok = await confirm({
+      title: 'Archivar presupuesto',
+      description: `¿Archivar "${budget.name}"? No aparecerá en el dashboard ni en los selectores, pero podrás restaurarlo después.`,
+      confirmLabel: 'Archivar',
+    })
+    if (!ok) return
+
+    setActionLoading(budget.id)
+    await archiveBudget(budget.id)
+    await loadBudgets()
+    setActionLoading(null)
+  }
+
+  async function handleUnarchive(budget: any) {
+    setActionLoading(budget.id)
+    await unarchiveBudget(budget.id)
+    await loadBudgets()
+    setActionLoading(null)
+  }
+
+  async function handleDelete(budget: any) {
+    const ok = await confirm({
+      title: 'Eliminar presupuesto',
+      description: `¿Eliminar "${budget.name}" permanentemente? Se borrarán todos los sobres asignados. Las transacciones asociadas quedarán sin presupuesto.`,
+      confirmLabel: 'Eliminar',
+      variant: 'danger',
+    })
+    if (!ok) return
+
+    setActionLoading(budget.id)
+    await deleteBudget(budget.id)
+    await loadBudgets()
+    setActionLoading(null)
+  }
+
+  function BudgetItem({ budget, archived = false }: { budget: any; archived?: boolean }) {
+    const isLoading = actionLoading === budget.id
+    return (
+      <li className={`group ${archived ? 'opacity-60' : ''}`}>
+        <div className="flex items-center gap-2 p-3.5 rounded-xl border border-border/60 hover:border-border hover:bg-secondary/50 transition-all">
+          <Link href={`/dashboard/budgets/${budget.id}`} className="flex-1 min-w-0">
+            <span className="font-medium text-sm">{budget.name}</span>
+            <span className="flex items-center text-xs text-muted-foreground mt-0.5">
+              <Calendar className="w-3 h-3 mr-1.5" />
+              {budget.start_date} — {budget.end_date}
+            </span>
+          </Link>
+          <span className="text-[11px] font-medium uppercase text-muted-foreground bg-secondary px-2 py-0.5 rounded-md shrink-0 hidden sm:block">
+            {budget.frequency === 'monthly' ? 'Mensual' : 'Quincenal'}
+          </span>
+
+          {/* Actions */}
+          <div className="flex items-center gap-1 shrink-0">
+            {archived ? (
+              <>
+                <button
+                  onClick={() => handleUnarchive(budget)}
+                  disabled={isLoading}
+                  className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
+                  title="Restaurar"
+                >
+                  <ArchiveRestore className="h-4 w-4" />
+                </button>
+                <button
+                  onClick={() => handleDelete(budget)}
+                  disabled={isLoading}
+                  className="p-1.5 rounded-lg text-muted-foreground/40 hover:text-destructive hover:bg-destructive/10 transition-colors"
+                  title="Eliminar permanentemente"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  onClick={() => handleArchive(budget)}
+                  disabled={isLoading}
+                  className="p-1.5 rounded-lg text-muted-foreground/40 hover:text-foreground hover:bg-secondary transition-colors md:opacity-0 md:group-hover:opacity-100"
+                  title="Archivar"
+                >
+                  <Archive className="h-4 w-4" />
+                </button>
+                <Link href={`/dashboard/budgets/${budget.id}`}>
+                  <ChevronRight className="w-4 h-4 text-muted-foreground/40 group-hover:text-foreground transition-colors" />
+                </Link>
+              </>
+            )}
+          </div>
+        </div>
+      </li>
+    )
+  }
+
   return (
     <div className="space-y-6">
       <h2 className="text-2xl font-bold tracking-tight">Mis Presupuestos</h2>
-      
+
       <div className="grid md:grid-cols-2 gap-6">
         <Card>
           <CardHeader>
@@ -94,38 +202,53 @@ export default function BudgetsPage() {
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Historial de Presupuestos</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {loading ? (
-              <p className="text-sm text-zinc-500 text-center py-4">Cargando...</p>
-            ) : budgets.length === 0 ? (
-              <p className="text-sm text-zinc-500 text-center py-4">No tienes presupuestos activos.</p>
-            ) : (
-              <ul className="space-y-3">
-                {budgets.map(b => (
-                  <li key={b.id}>
-                    <Link href={`/dashboard/budgets/${b.id}`} className="flex items-center justify-between p-3.5 rounded-xl border border-border/60 hover:border-border hover:bg-secondary/50 transition-all group">
-                      <div>
-                        <span className="font-medium text-sm">{b.name}</span>
-                        <span className="flex items-center text-xs text-muted-foreground mt-0.5">
-                          <Calendar className="w-3 h-3 mr-1.5" />
-                          {b.start_date} — {b.end_date}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2.5">
-                        <span className="text-[11px] font-medium uppercase text-muted-foreground bg-secondary px-2 py-0.5 rounded-md">{b.frequency === 'monthly' ? 'Mensual' : 'Quincenal'}</span>
-                        <ChevronRight className="w-4 h-4 text-muted-foreground/40 group-hover:text-foreground transition-colors" />
-                      </div>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
+        <div className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Presupuestos Activos</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {loading ? (
+                <p className="text-sm text-zinc-500 text-center py-4">Cargando...</p>
+              ) : activeBudgets.length === 0 ? (
+                <p className="text-sm text-zinc-500 text-center py-4">No tienes presupuestos activos.</p>
+              ) : (
+                <ul className="space-y-2">
+                  {activeBudgets.map(b => (
+                    <BudgetItem key={b.id} budget={b} />
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Archived section */}
+          {archivedBudgets.length > 0 && (
+            <Card>
+              <CardHeader className="cursor-pointer" onClick={() => setArchivedOpen(!archivedOpen)}>
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <Archive className="h-4 w-4 text-muted-foreground" />
+                    Archivados
+                    <span className="text-xs font-normal text-muted-foreground bg-secondary px-2 py-0.5 rounded-full">
+                      {archivedBudgets.length}
+                    </span>
+                  </CardTitle>
+                  <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${archivedOpen ? 'rotate-180' : ''}`} />
+                </div>
+              </CardHeader>
+              {archivedOpen && (
+                <CardContent className="pt-0">
+                  <ul className="space-y-2">
+                    {archivedBudgets.map(b => (
+                      <BudgetItem key={b.id} budget={b} archived />
+                    ))}
+                  </ul>
+                </CardContent>
+              )}
+            </Card>
+          )}
+        </div>
       </div>
     </div>
   )

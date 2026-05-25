@@ -29,7 +29,7 @@ export default function NewTransactionPage() {
       if (!groupId) { setLoading(false); return }
 
       const [budgetsRes, categoriesRes] = await Promise.all([
-        supabase.from('budgets').select('*').eq('group_id', groupId).order('start_date', { ascending: false }),
+        supabase.from('budgets').select('*').eq('group_id', groupId).eq('archived', false).order('start_date', { ascending: false }),
         supabase.from('categories').select('*').eq('group_id', groupId).order('name')
       ])
 
