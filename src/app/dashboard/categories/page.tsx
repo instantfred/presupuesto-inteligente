@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label'
 import { createCategory, updateCategory, deleteCategory } from '@/app/actions/categories'
 import { CheckCircle, Edit2, Trash2, X } from 'lucide-react'
 import { useConfirm } from '@/components/confirm-dialog'
+import { EmojiPicker } from '@/components/emoji-picker'
 
 export default function CategoriesPage() {
   const [createState, createAction, isCreating] = useActionState(createCategory, null)
@@ -17,6 +18,7 @@ export default function CategoriesPage() {
   const [categories, setCategories] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [editingCategory, setEditingCategory] = useState<any>(null)
+  const [selectedIcon, setSelectedIcon] = useState('')
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const confirm = useConfirm()
 
@@ -45,9 +47,13 @@ export default function CategoriesPage() {
   useEffect(() => {
     if (createState?.success || updateState?.success) {
       loadCategories()
+      if (createState?.success) {
+        setSelectedIcon('')
+      }
       if (updateState?.success) {
         setEditingCategory(null)
       }
+      setSelectedIcon('')
     }
   }, [createState, updateState])
 
@@ -89,7 +95,7 @@ export default function CategoriesPage() {
                 </CardDescription>
               </div>
               {editingCategory && (
-                <Button variant="ghost" size="sm" onClick={() => setEditingCategory(null)}>
+                <Button variant="ghost" size="sm" onClick={() => { setEditingCategory(null); setSelectedIcon('') }}>
                   <X className="w-4 h-4" />
                 </Button>
               )}
@@ -113,8 +119,11 @@ export default function CategoriesPage() {
                   </select>
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="icon">Icono (Emoji)</Label>
-                  <Input id="icon" name="icon" placeholder="Ej: 🛒" maxLength={2} defaultValue={editingCategory?.icon || ''} />
+                  <Label>Icono</Label>
+                  <EmojiPicker
+                    value={selectedIcon}
+                    onChange={setSelectedIcon}
+                  />
                 </div>
               </div>
               <div className="space-y-2">
@@ -176,7 +185,7 @@ export default function CategoriesPage() {
                       </div>
                       
                       <div className="flex items-center space-x-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                        <Button variant="ghost" size="icon" className="h-8 w-8 text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50" onClick={() => setEditingCategory(cat)}>
+                        <Button variant="ghost" size="icon" className="h-8 w-8 text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50" onClick={() => { setEditingCategory(cat); setSelectedIcon(cat.icon || '') }}>
                           <Edit2 className="h-4 w-4" />
                         </Button>
                         <Button variant="ghost" size="icon" className="h-8 w-8 text-red-600 hover:text-red-800 hover:bg-red-50" onClick={() => handleDelete(cat.id, cat.name)}>
@@ -196,7 +205,7 @@ export default function CategoriesPage() {
                               </span>
                             </div>
                             <div className="flex items-center space-x-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                              <Button variant="ghost" size="icon" className="h-6 w-6 text-indigo-600 hover:bg-indigo-50" onClick={() => setEditingCategory(sub)}>
+                              <Button variant="ghost" size="icon" className="h-6 w-6 text-indigo-600 hover:bg-indigo-50" onClick={() => { setEditingCategory(sub); setSelectedIcon(sub.icon || '') }}>
                                 <Edit2 className="h-3 w-3" />
                               </Button>
                               <Button variant="ghost" size="icon" className="h-6 w-6 text-red-600 hover:bg-red-50" onClick={() => handleDelete(sub.id, sub.name)}>
