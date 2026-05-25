@@ -6,9 +6,9 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import Link from 'next/link'
 import { Wallet, TrendingUp, TrendingDown, ArrowRight, Calendar, AlertTriangle, CheckCircle2, Trash2, ChevronDown } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts'
-import { formatCurrency } from '@/utils/currency'
+import { formatCurrency, parseAmount } from '@/utils/currency'
 import { upsertEnvelope, deleteEnvelope } from '@/app/actions/envelopes'
 import { useConfirm } from '@/components/confirm-dialog'
 
@@ -29,6 +29,7 @@ type Envelope = {
 
 export default function DashboardPage() {
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [currency, setCurrency] = useState('USD')
   const [decimals, setDecimals] = useState(2)
   const [activeBudget, setActiveBudget] = useState<any>(null)
@@ -42,70 +43,76 @@ export default function DashboardPage() {
   const confirm = useConfirm()
 
   async function loadData(budgetId?: string) {
-    const supabase = createClient()
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) return
+    try {
+      setLoadError(null)
+      const supabase = createClient()
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) return
 
-    const { data: groupId } = await supabase.rpc('ensure_user_group')
+      const { data: groupId, error: groupError } = await supabase.rpc('ensure_user_group')
 
-    if (!groupId) {
+      if (groupError || !groupId) {
+        setLoadError('No se pudo cargar tu grupo. Intenta recargar la página.')
+        setLoading(false)
+        return
+      }
+
+      const { data: groupData } = await supabase
+        .from('family_groups')
+        .select('currency, decimals')
+        .eq('id', groupId)
+        .single()
+
+      if (groupData) {
+        setCurrency(groupData.currency || 'USD')
+        setDecimals(groupData.decimals ?? 2)
+      }
+
+      const { data: allBudgets } = await supabase
+        .from('budgets')
+        .select('*')
+        .eq('group_id', groupId)
+        .eq('archived', false)
+        .order('start_date', { ascending: false })
+
+      setBudgets(allBudgets || [])
+
+      const budget = budgetId
+        ? allBudgets?.find(b => b.id === budgetId)
+        : allBudgets?.[0]
+
+      setActiveBudget(budget ?? null)
+
+      if (budget) {
+        const [txsResult, catsResult, envsResult] = await Promise.all([
+          supabase
+            .from('transactions')
+            .select('*, categories(name, color, type, icon)')
+            .eq('budget_id', budget.id),
+          supabase
+            .from('categories')
+            .select('*')
+            .eq('group_id', groupId)
+            .order('name'),
+          supabase
+            .from('budget_envelopes')
+            .select('*')
+            .eq('budget_id', budget.id),
+        ])
+
+        setTransactions(txsResult.data || [])
+        setCategories(catsResult.data || [])
+        setEnvelopes(envsResult.data || [])
+      } else {
+        setTransactions([])
+        setCategories([])
+        setEnvelopes([])
+      }
+    } catch {
+      setLoadError('Error de conexión. Verifica tu internet e intenta de nuevo.')
+    } finally {
       setLoading(false)
-      return
     }
-
-    const { data: groupData } = await supabase
-      .from('family_groups')
-      .select('currency, decimals')
-      .eq('id', groupId)
-      .single()
-
-    if (groupData) {
-      setCurrency(groupData.currency || 'USD')
-      setDecimals(groupData.decimals ?? 2)
-    }
-
-    const { data: allBudgets } = await supabase
-      .from('budgets')
-      .select('*')
-      .eq('group_id', groupId)
-      .eq('archived', false)
-      .order('start_date', { ascending: false })
-
-    setBudgets(allBudgets || [])
-
-    const budget = budgetId
-      ? allBudgets?.find(b => b.id === budgetId)
-      : allBudgets?.[0]
-
-    setActiveBudget(budget ?? null)
-
-    if (budget) {
-      const [txsResult, catsResult, envsResult] = await Promise.all([
-        supabase
-          .from('transactions')
-          .select('*, categories(name, color, type, icon)')
-          .eq('budget_id', budget.id),
-        supabase
-          .from('categories')
-          .select('*')
-          .eq('group_id', groupId)
-          .order('name'),
-        supabase
-          .from('budget_envelopes')
-          .select('*')
-          .eq('budget_id', budget.id),
-      ])
-
-      setTransactions(txsResult.data || [])
-      setCategories(catsResult.data || [])
-      setEnvelopes(envsResult.data || [])
-    } else {
-      setTransactions([])
-      setCategories([])
-      setEnvelopes([])
-    }
-
-    setLoading(false)
   }
 
   useEffect(() => { loadData() }, [])
@@ -151,6 +158,80 @@ export default function DashboardPage() {
     await loadData(activeBudget.id)
   }
 
+  // Memoized calculations — all hooks must run before early returns
+  const { totalIncome, totalExpense, availableBalance, safeToSpend, remainingDays } = useMemo(() => {
+    let income = 0
+    let expense = 0
+
+    transactions.forEach(t => {
+      const amt = parseAmount(t.amount)
+      if (t.type === 'income') income += amt
+      if (t.type === 'expense') expense += amt
+    })
+
+    const balance = income - expense
+    let safe = 0
+    let days = 0
+
+    if (activeBudget) {
+      const today = new Date()
+      const endDate = new Date(activeBudget.end_date)
+      days = Math.ceil((endDate.getTime() - today.getTime()) / (1000 * 3600 * 24))
+      if (days < 1) days = 1
+      safe = Math.max(0, balance / days)
+    }
+
+    return { totalIncome: income, totalExpense: expense, availableBalance: balance, safeToSpend: safe, remainingDays: days }
+  }, [transactions, activeBudget])
+
+  // Envelope calculations
+  const { expenseSubcategories, expenseParents, envelopeMap, totalAssigned, unassigned, spentByCategory } = useMemo(() => {
+    const subs = categories.filter(c => c.type === 'expense' && c.parent_id !== null)
+    const parents = categories.filter(c => c.type === 'expense' && c.parent_id === null)
+    const envMap = new Map(envelopes.map(e => [e.category_id, e]))
+
+    const assigned = envelopes.reduce((sum, e) => sum + parseAmount(e.assigned_amount), 0)
+
+    const spent: Record<string, number> = {}
+    transactions.forEach(t => {
+      if (t.type === 'expense') {
+        const catId = t.category_id
+        spent[catId] = (spent[catId] || 0) + parseAmount(t.amount)
+      }
+    })
+
+    return {
+      expenseSubcategories: subs,
+      expenseParents: parents,
+      envelopeMap: envMap,
+      totalAssigned: assigned,
+      unassigned: totalIncome - assigned,
+      spentByCategory: spent,
+    }
+  }, [categories, envelopes, transactions, totalIncome])
+
+  function getSpent(categoryId: string) {
+    return spentByCategory[categoryId] || 0
+  }
+
+  const pieData = useMemo(() => {
+    const byCategory = transactions
+      .filter(t => t.type === 'expense')
+      .reduce((acc, t) => {
+        const catName = t.categories?.name || 'Sin categoría'
+        const color = t.categories?.color || '#888888'
+        const amt = parseAmount(t.amount)
+        if (!acc[catName]) {
+          acc[catName] = { name: catName, value: 0, color }
+        }
+        acc[catName].value += amt
+        return acc
+      }, {} as Record<string, { name: string; value: number; color: string }>)
+
+    return Object.values(byCategory) as { name: string; value: number; color: string }[]
+  }, [transactions])
+
+  // Early returns — after all hooks
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center py-20 gap-3">
@@ -160,61 +241,19 @@ export default function DashboardPage() {
     )
   }
 
-  // Calculations
-  let totalIncome = 0
-  let totalExpense = 0
-
-  transactions.forEach(t => {
-    const amt = typeof t.amount === 'string' ? parseFloat(t.amount) : t.amount
-    if (t.type === 'income') totalIncome += amt
-    if (t.type === 'expense') totalExpense += amt
-  })
-
-  const availableBalance = totalIncome - totalExpense
-
-  let safeToSpend = 0
-  let remainingDays = 0
-
-  if (activeBudget) {
-    const today = new Date()
-    const endDate = new Date(activeBudget.end_date)
-    remainingDays = Math.ceil((endDate.getTime() - today.getTime()) / (1000 * 3600 * 24))
-    if (remainingDays < 1) remainingDays = 1
-    safeToSpend = Math.max(0, availableBalance / remainingDays)
+  if (loadError) {
+    return (
+      <div className="flex flex-col items-center justify-center py-20 px-4 text-center">
+        <div className="h-12 w-12 rounded-full bg-destructive/10 flex items-center justify-center mb-4">
+          <AlertTriangle className="h-6 w-6 text-destructive" />
+        </div>
+        <p className="text-sm text-muted-foreground mb-4">{loadError}</p>
+        <button onClick={() => { setLoading(true); loadData() }} className="text-sm font-medium underline underline-offset-4 hover:text-foreground transition-colors">
+          Intentar de nuevo
+        </button>
+      </div>
+    )
   }
-
-  // Envelope calculations
-  const expenseSubcategories = categories.filter(c => c.type === 'expense' && c.parent_id !== null)
-  const expenseParents = categories.filter(c => c.type === 'expense' && c.parent_id === null)
-  const envelopeMap = new Map(envelopes.map(e => [e.category_id, e]))
-
-  function getSpent(categoryId: string) {
-    return transactions
-      .filter(t => t.type === 'expense' && t.category_id === categoryId)
-      .reduce((sum, t) => sum + (typeof t.amount === 'string' ? parseFloat(t.amount) : t.amount), 0)
-  }
-
-  const totalAssigned = envelopes.reduce((sum, e) => {
-    const amt = typeof e.assigned_amount === 'string' ? parseFloat(e.assigned_amount as any) : e.assigned_amount
-    return sum + amt
-  }, 0)
-  const unassigned = totalIncome - totalAssigned
-
-  // Chart data
-  const expensesByCategory = transactions
-    .filter(t => t.type === 'expense')
-    .reduce((acc, t) => {
-      const catName = t.categories?.name || 'Sin categoría'
-      const color = t.categories?.color || '#888888'
-      const amt = typeof t.amount === 'string' ? parseFloat(t.amount) : t.amount
-      if (!acc[catName]) {
-        acc[catName] = { name: catName, value: 0, color }
-      }
-      acc[catName].value += amt
-      return acc
-    }, {} as Record<string, any>)
-
-  const pieData: { name: string; value: number; color: string }[] = Object.values(expensesByCategory)
 
   return (
     <div className="space-y-6">
@@ -349,7 +388,7 @@ export default function DashboardPage() {
                 const parentAssigned = children.reduce((sum, c) => {
                   const env = envelopeMap.get(c.id)
                   if (!env) return sum
-                  return sum + (typeof env.assigned_amount === 'string' ? parseFloat(env.assigned_amount as any) : env.assigned_amount)
+                  return sum + (parseAmount(env.assigned_amount))
                 }, 0)
                 const parentSpent = children.reduce((sum, c) => sum + getSpent(c.id), 0)
 
@@ -370,9 +409,7 @@ export default function DashboardPage() {
                     <CardContent className="space-y-2">
                       {children.map(sub => {
                         const envelope = envelopeMap.get(sub.id)
-                        const assigned = envelope
-                          ? (typeof envelope.assigned_amount === 'string' ? parseFloat(envelope.assigned_amount as any) : envelope.assigned_amount)
-                          : 0
+                        const assigned = envelope ? parseAmount(envelope.assigned_amount) : 0
                         const spent = getSpent(sub.id)
                         const available = assigned - spent
                         const percentage = assigned > 0 ? Math.min((spent / assigned) * 100, 100) : 0

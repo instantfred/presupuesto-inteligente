@@ -44,7 +44,6 @@ export async function upsertEnvelope(prevState: any, formData: FormData) {
       )
 
     if (error) {
-      console.error('Supabase error:', error)
       return { error: `Error de base de datos: ${error.message}` }
     }
 
@@ -72,7 +71,6 @@ export async function deleteEnvelope(envelopeId: string, budgetId: string) {
     revalidatePath('/dashboard')
     return { success: true }
   } catch (error) {
-    console.error('Error deleting envelope:', error)
     return { success: false }
   }
 }

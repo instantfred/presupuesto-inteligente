@@ -51,7 +51,6 @@ export async function createSavingsGoal(prevState: any, formData: FormData) {
     ])
 
     if (error) {
-      console.error('Supabase error:', error)
       return { error: `Error de base de datos: ${error.message}` }
     }
 
@@ -93,7 +92,6 @@ export async function updateSavingsGoal(prevState: any, formData: FormData) {
       .eq('group_id', groupId)
 
     if (error) {
-      console.error('Supabase error:', error)
       return { error: `Error de base de datos: ${error.message}` }
     }
 
@@ -119,7 +117,6 @@ export async function deleteSavingsGoal(id: string) {
     revalidatePath('/dashboard/savings')
     return { success: true }
   } catch (error) {
-    console.error('Error deleting savings goal:', error)
     return { success: false }
   }
 }
@@ -139,7 +136,6 @@ export async function completeSavingsGoal(id: string) {
     revalidatePath('/dashboard/savings')
     return { success: true }
   } catch (error) {
-    console.error('Error completing savings goal:', error)
     return { success: false }
   }
 }
@@ -159,7 +155,6 @@ export async function archiveSavingsGoal(id: string) {
     revalidatePath('/dashboard/savings')
     return { success: true }
   } catch (error) {
-    console.error('Error archiving savings goal:', error)
     return { success: false }
   }
 }
@@ -188,7 +183,6 @@ export async function addContribution(prevState: any, formData: FormData) {
     ])
 
     if (error) {
-      console.error('Supabase error:', error)
       return { error: `Error de base de datos: ${error.message}` }
     }
 
@@ -214,7 +208,6 @@ export async function deleteContribution(id: string) {
     revalidatePath('/dashboard/savings')
     return { success: true }
   } catch (error) {
-    console.error('Error deleting contribution:', error)
     return { success: false }
   }
 }

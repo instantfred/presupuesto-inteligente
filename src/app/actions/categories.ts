@@ -40,7 +40,6 @@ export async function createCategory(prevState: any, formData: FormData) {
     ])
 
     if (error) {
-      console.error('Supabase error:', error)
       return { error: `Error de base de datos: ${error.message}` }
     }
 
@@ -79,7 +78,6 @@ export async function updateCategory(prevState: any, formData: FormData) {
       .eq('group_id', groupId)
 
     if (error) {
-      console.error('Supabase error:', error)
       return { error: `Error de base de datos: ${error.message}` }
     }
 
@@ -101,7 +99,6 @@ export async function deleteCategory(id: string) {
       .eq('group_id', groupId)
 
     if (error) {
-      console.error('Supabase error:', error)
       return { error: `Error al eliminar: ${error.message}` }
     }
 

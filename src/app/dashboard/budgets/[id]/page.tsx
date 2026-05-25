@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { upsertEnvelope, deleteEnvelope } from '@/app/actions/envelopes'
-import { formatCurrency } from '@/utils/currency'
+import { formatCurrency, parseAmount } from '@/utils/currency'
 import { ArrowLeft, Calendar, Trash2, AlertTriangle, CheckCircle2, Wallet } from 'lucide-react'
 import { useConfirm } from '@/components/confirm-dialog'
 
@@ -46,15 +46,18 @@ export default function BudgetDetailPage() {
   const [editingAmounts, setEditingAmounts] = useState<Record<string, string>>({})
   const [savingId, setSavingId] = useState<string | null>(null)
   const [totalIncome, setTotalIncome] = useState(0)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const confirm = useConfirm()
 
   async function loadData() {
-    const supabase = createClient()
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) return
+    try {
+      setLoadError(null)
+      const supabase = createClient()
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) return
 
-    const { data: groupId } = await supabase.rpc('ensure_user_group')
-    if (!groupId) { setLoading(false); return }
+      const { data: groupId } = await supabase.rpc('ensure_user_group')
+      if (!groupId) { setLoading(false); return }
 
     const { data: groupData } = await supabase
       .from('family_groups')
@@ -101,10 +104,13 @@ export default function BudgetDetailPage() {
 
     const income = (txs || [])
       .filter(t => t.type === 'income')
-      .reduce((sum, t) => sum + (typeof t.amount === 'string' ? parseFloat(t.amount) : t.amount), 0)
+      .reduce((sum, t) => sum + (parseAmount(t.amount)), 0)
     setTotalIncome(income)
-
-    setLoading(false)
+    } catch {
+      setLoadError('Error al cargar el presupuesto.')
+    } finally {
+      setLoading(false)
+    }
   }
 
   useEffect(() => { loadData() }, [budgetId])
@@ -147,6 +153,17 @@ export default function BudgetDetailPage() {
     return <div className="p-8 text-center text-zinc-500">Cargando presupuesto...</div>
   }
 
+  if (loadError) {
+    return (
+      <div className="flex flex-col items-center justify-center py-20 px-4 text-center">
+        <p className="text-sm text-muted-foreground mb-4">{loadError}</p>
+        <button onClick={() => { setLoading(true); loadData() }} className="text-sm font-medium underline underline-offset-4 hover:text-foreground transition-colors">
+          Intentar de nuevo
+        </button>
+      </div>
+    )
+  }
+
   if (!budget) {
     return (
       <div className="space-y-4">
@@ -165,11 +182,11 @@ export default function BudgetDetailPage() {
   function getSpent(categoryId: string) {
     return transactions
       .filter(t => t.type === 'expense' && t.category_id === categoryId)
-      .reduce((sum, t) => sum + (typeof t.amount === 'string' ? parseFloat(t.amount) : t.amount), 0)
+      .reduce((sum, t) => sum + (parseAmount(t.amount)), 0)
   }
 
   const totalAssigned = envelopes.reduce((sum, e) => {
-    const amt = typeof e.assigned_amount === 'string' ? parseFloat(e.assigned_amount) : e.assigned_amount
+    const amt = parseAmount(e.assigned_amount)
     return sum + amt
   }, 0)
   const unassigned = totalIncome - totalAssigned
@@ -255,7 +272,7 @@ export default function BudgetDetailPage() {
                 {children.map(sub => {
                   const envelope = envelopeMap.get(sub.id)
                   const assigned = envelope
-                    ? (typeof envelope.assigned_amount === 'string' ? parseFloat(envelope.assigned_amount) : envelope.assigned_amount)
+                    ? (parseAmount(envelope.assigned_amount))
                     : 0
                   const spent = getSpent(sub.id)
                   const available = assigned - spent

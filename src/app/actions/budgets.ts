@@ -38,7 +38,7 @@ export async function createBudget(prevState: any, formData: FormData) {
     ])
 
     if (error) {
-      console.error('Supabase error:', error)
+
       return { error: `Error de base de datos: ${error.message}` }
     }
 

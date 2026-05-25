@@ -29,7 +29,7 @@ import {
   ChevronDown,
   ChevronUp,
 } from 'lucide-react'
-import { formatCurrency } from '@/utils/currency'
+import { formatCurrency, parseAmount } from '@/utils/currency'
 import { useConfirm } from '@/components/confirm-dialog'
 
 type Goal = {
@@ -74,41 +74,47 @@ export default function SavingsPage() {
   const [contributingGoalId, setContributingGoalId] = useState<string | null>(null)
   const [expandedGoalId, setExpandedGoalId] = useState<string | null>(null)
   const [showArchived, setShowArchived] = useState(false)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const confirm = useConfirm()
 
   async function loadData() {
-    const supabase = createClient()
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) return
-    const { data: groupId } = await supabase.rpc('ensure_user_group')
-    if (!groupId) return
+    try {
+      setLoadError(null)
+      const supabase = createClient()
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) return
+      const { data: groupId } = await supabase.rpc('ensure_user_group')
+      if (!groupId) return
 
-    const { data: groupData } = await supabase
-      .from('family_groups')
-      .select('currency, decimals')
-      .eq('id', groupId)
-      .single()
+      const { data: groupData } = await supabase
+        .from('family_groups')
+        .select('currency, decimals')
+        .eq('id', groupId)
+        .single()
 
-    if (groupData) {
-      setCurrency(groupData.currency || 'USD')
-      setDecimals(groupData.decimals ?? 2)
+      if (groupData) {
+        setCurrency(groupData.currency || 'USD')
+        setDecimals(groupData.decimals ?? 2)
+      }
+
+      const [goalsResult, contribsResult] = await Promise.all([
+        supabase
+          .from('savings_goals')
+          .select('*')
+          .eq('group_id', groupId)
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('savings_contributions')
+          .select('*')
+          .eq('group_id', groupId)
+          .order('date', { ascending: false }),
+      ])
+
+      setGoals(goalsResult.data || [])
+      setContributions(contribsResult.data || [])
+    } catch {
+      setLoadError('Error al cargar las metas de ahorro.')
     }
-
-    const [goalsResult, contribsResult] = await Promise.all([
-      supabase
-        .from('savings_goals')
-        .select('*')
-        .eq('group_id', groupId)
-        .order('created_at', { ascending: false }),
-      supabase
-        .from('savings_contributions')
-        .select('*')
-        .eq('group_id', groupId)
-        .order('date', { ascending: false }),
-    ])
-
-    setGoals(goalsResult.data || [])
-    setContributions(contribsResult.data || [])
   }
 
   useEffect(() => { loadData() }, [])
@@ -131,13 +137,20 @@ export default function SavingsPage() {
     }
   }, [contribState])
 
+  const DAYS_PER_MONTH = 30
+  const DAYS_PER_BIWEEK = 15
+
+  function daysPerPeriod(freq: string) {
+    return freq === 'monthly' ? DAYS_PER_MONTH : DAYS_PER_BIWEEK
+  }
+
   useEffect(() => {
     if (mode === 1 && targetAmount > 0 && deadline) {
       const today = new Date()
       const targetDate = new Date(deadline)
       if (targetDate > today) {
         const diffDays = Math.ceil(Math.abs(targetDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24))
-        let periods = frequency === 'monthly' ? diffDays / 30 : diffDays / 15
+        let periods = diffDays / daysPerPeriod(frequency)
         if (periods < 1) periods = 1
         setCalculatedQuota(targetAmount / periods)
       } else {
@@ -145,7 +158,7 @@ export default function SavingsPage() {
       }
     } else if (mode === 2 && targetAmount > 0 && periodicCapacity > 0) {
       const periodsRequired = targetAmount / periodicCapacity
-      const daysRequired = frequency === 'monthly' ? periodsRequired * 30 : periodsRequired * 15
+      const daysRequired = periodsRequired * daysPerPeriod(frequency)
       const targetDate = new Date()
       targetDate.setDate(targetDate.getDate() + daysRequired)
       setCalculatedDate(targetDate.toLocaleDateString('es-ES', { year: 'numeric', month: 'long', day: 'numeric' }))
@@ -155,7 +168,7 @@ export default function SavingsPage() {
   function getSaved(goalId: string) {
     return contributions
       .filter(c => c.goal_id === goalId)
-      .reduce((sum, c) => sum + (typeof c.amount === 'string' ? parseFloat(c.amount) : c.amount), 0)
+      .reduce((sum, c) => sum + (parseAmount(c.amount)), 0)
   }
 
   function getGoalContributions(goalId: string) {
@@ -207,7 +220,7 @@ export default function SavingsPage() {
   const archivedGoals = goals.filter(g => g.status === 'archived')
 
   function renderFinishedGoal(goal: Goal, status: 'completed' | 'archived') {
-    const target = typeof goal.target_amount === 'string' ? parseFloat(goal.target_amount as any) : goal.target_amount
+    const target = parseAmount(goal.target_amount)
     const saved = getSaved(goal.id)
     const percentage = target > 0 ? Math.min((saved / target) * 100, 100) : 0
     const goalContribs = getGoalContributions(goal.id)
@@ -289,7 +302,7 @@ export default function SavingsPage() {
                     <div key={c.id} className="flex items-center gap-2 text-xs">
                       <span className="text-muted-foreground w-20">{c.date}</span>
                       <span className="font-medium tabular-nums">
-                        {formatCurrency(typeof c.amount === 'string' ? parseFloat(c.amount) : c.amount, currency, decimals)}
+                        {formatCurrency(parseAmount(c.amount), currency, decimals)}
                       </span>
                       {c.note && <span className="text-muted-foreground truncate max-w-[150px]">{c.note}</span>}
                     </div>
@@ -306,6 +319,20 @@ export default function SavingsPage() {
   const formState = editingGoal ? updateState : createState
   const formAction = editingGoal ? updateAction : createAction
   const formPending = editingGoal ? isUpdating : isCreating
+
+  if (loadError) {
+    return (
+      <div className="flex flex-col items-center justify-center py-20 px-4 text-center">
+        <div className="h-12 w-12 rounded-full bg-destructive/10 flex items-center justify-center mb-4">
+          <Target className="h-6 w-6 text-destructive" />
+        </div>
+        <p className="text-sm text-muted-foreground mb-4">{loadError}</p>
+        <button onClick={() => { setLoadError(null); loadData() }} className="text-sm font-medium underline underline-offset-4 hover:text-foreground transition-colors">
+          Intentar de nuevo
+        </button>
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-6">
@@ -370,7 +397,7 @@ export default function SavingsPage() {
                   <select
                     id="frequency" name="frequency" required
                     defaultValue={editingGoal?.frequency || 'monthly'}
-                    onChange={(e) => setFrequency(e.target.value as any)}
+                    onChange={(e) => setFrequency(e.target.value as 'monthly' | 'bi-weekly')}
                   >
                     <option value="monthly">Mensual</option>
                     <option value="bi-weekly">Quincenal</option>
@@ -457,7 +484,7 @@ export default function SavingsPage() {
         <div className="space-y-3">
           <h3 className="text-base font-semibold tracking-tight">Metas activas</h3>
           {activeGoals.map(goal => {
-            const target = typeof goal.target_amount === 'string' ? parseFloat(goal.target_amount as any) : goal.target_amount
+            const target = parseAmount(goal.target_amount)
             const saved = getSaved(goal.id)
             const percentage = target > 0 ? Math.min((saved / target) * 100, 100) : 0
             const remaining = target - saved
@@ -584,7 +611,7 @@ export default function SavingsPage() {
                         <div key={c.id} className="flex items-center justify-between text-xs group">
                           <div className="flex items-center gap-2">
                             <span className="text-muted-foreground w-20">{c.date}</span>
-                            <span className="font-medium tabular-nums">{formatCurrency(typeof c.amount === 'string' ? parseFloat(c.amount) : c.amount, currency, decimals)}</span>
+                            <span className="font-medium tabular-nums">{formatCurrency(parseAmount(c.amount), currency, decimals)}</span>
                             {c.note && <span className="text-muted-foreground truncate max-w-[120px]">{c.note}</span>}
                           </div>
                           <Button

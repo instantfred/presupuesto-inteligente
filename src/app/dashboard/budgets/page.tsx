@@ -27,22 +27,30 @@ export default function BudgetsPage() {
   const [actionLoading, setActionLoading] = useState<string | null>(null)
   const confirm = useConfirm()
 
+  const [loadError, setLoadError] = useState<string | null>(null)
+
   async function loadBudgets() {
-    const supabase = createClient()
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) return
+    try {
+      setLoadError(null)
+      const supabase = createClient()
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) return
 
-    const { data: groupId } = await supabase.rpc('ensure_user_group')
+      const { data: groupId } = await supabase.rpc('ensure_user_group')
 
-    if (groupId) {
-      const { data } = await supabase
-        .from('budgets')
-        .select('*')
-        .eq('group_id', groupId)
-        .order('start_date', { ascending: false })
-      setBudgets(data || [])
+      if (groupId) {
+        const { data } = await supabase
+          .from('budgets')
+          .select('*')
+          .eq('group_id', groupId)
+          .order('start_date', { ascending: false })
+        setBudgets(data || [])
+      }
+    } catch {
+      setLoadError('Error al cargar los presupuestos.')
+    } finally {
+      setLoading(false)
     }
-    setLoading(false)
   }
 
   useEffect(() => {
@@ -149,6 +157,20 @@ export default function BudgetsPage() {
           </div>
         </div>
       </li>
+    )
+  }
+
+  if (loadError) {
+    return (
+      <div className="flex flex-col items-center justify-center py-20 px-4 text-center">
+        <div className="h-12 w-12 rounded-full bg-destructive/10 flex items-center justify-center mb-4">
+          <Calendar className="h-6 w-6 text-destructive" />
+        </div>
+        <p className="text-sm text-muted-foreground mb-4">{loadError}</p>
+        <button onClick={() => { setLoading(true); loadBudgets() }} className="text-sm font-medium underline underline-offset-4 hover:text-foreground transition-colors">
+          Intentar de nuevo
+        </button>
+      </div>
     )
   }
 

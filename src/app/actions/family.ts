@@ -21,7 +21,6 @@ export async function inviteUser(prevState: any, formData: FormData) {
   })
 
   if (error) {
-    console.error('Error inviting user:', error)
     return { error: error.message || 'No se pudo invitar al usuario.' }
   }
 

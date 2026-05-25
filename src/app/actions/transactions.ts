@@ -43,7 +43,6 @@ export async function createTransaction(prevState: any, formData: FormData) {
     ])
 
     if (error) {
-      console.error('Supabase error:', error)
       return { error: `Error de base de datos: ${error.message}` }
     }
   } catch (error: any) {
@@ -85,7 +84,6 @@ export async function updateTransaction(prevState: any, formData: FormData) {
       .eq('group_id', groupId)
 
     if (error) {
-      console.error('Supabase error:', error)
       return { error: `Error de base de datos: ${error.message}` }
     }
   } catch (error: any) {
@@ -113,7 +111,6 @@ export async function deleteTransaction(id: string) {
     revalidatePath('/dashboard')
     return { success: true }
   } catch (error) {
-    console.error('Error deleting transaction:', error)
     return { success: false }
   }
 }

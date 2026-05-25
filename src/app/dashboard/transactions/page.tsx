@@ -4,8 +4,8 @@ import { useEffect, useState } from 'react'
 import { createClient } from '@/utils/supabase/client'
 import { Button } from '@/components/ui/button'
 import Link from 'next/link'
-import { PlusCircle, Edit2, Trash2, Filter } from 'lucide-react'
-import { formatCurrency } from '@/utils/currency'
+import { PlusCircle, Edit2, Trash2, Filter, AlertTriangle } from 'lucide-react'
+import { formatCurrency, parseAmount } from '@/utils/currency'
 import { deleteTransaction } from '@/app/actions/transactions'
 import { useConfirm } from '@/components/confirm-dialog'
 
@@ -24,6 +24,7 @@ export default function TransactionsPage() {
   const [loading, setLoading] = useState(true)
   const [currency, setCurrency] = useState('USD')
   const [decimals, setDecimals] = useState(2)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [filterBudgetId, setFilterBudgetId] = useState<string>('all')
   const confirm = useConfirm()
 
@@ -41,6 +42,7 @@ export default function TransactionsPage() {
 
   useEffect(() => {
     async function loadData() {
+      try {
       const supabase = createClient()
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) return
@@ -73,8 +75,11 @@ export default function TransactionsPage() {
       if (currentBudget) {
         setFilterBudgetId(currentBudget.id)
       }
-
-      setLoading(false)
+      } catch {
+        setLoadError('Error al cargar los movimientos. Intenta recargar la página.')
+      } finally {
+        setLoading(false)
+      }
     }
     loadData()
   }, [])
@@ -89,12 +94,7 @@ export default function TransactionsPage() {
     return cat.color
   }
 
-  // Convert hex color to a very light background tint
-  function colorToBg(hex: string | null): string {
-    if (!hex) return ''
-    // Use CSS with low opacity for the tint
-    return hex
-  }
+
 
   const filtered = filterBudgetId === 'all'
     ? transactions.filter(t => !t.budgets?.archived)
@@ -114,6 +114,20 @@ export default function TransactionsPage() {
     const [y, m, d] = dateStr.split('-')
     const months = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
     return `${parseInt(d)} ${months[parseInt(m) - 1]} ${y}`
+  }
+
+  if (loadError) {
+    return (
+      <div className="flex flex-col items-center justify-center py-20 px-4 text-center">
+        <div className="h-12 w-12 rounded-full bg-destructive/10 flex items-center justify-center mb-4">
+          <AlertTriangle className="h-6 w-6 text-destructive" />
+        </div>
+        <p className="text-sm text-muted-foreground mb-4">{loadError}</p>
+        <button onClick={() => window.location.reload()} className="text-sm font-medium underline underline-offset-4 hover:text-foreground transition-colors">
+          Intentar de nuevo
+        </button>
+      </div>
+    )
   }
 
   return (
@@ -185,7 +199,7 @@ export default function TransactionsPage() {
 
               {/* Rows */}
               {grouped[date].map((t: any) => {
-                const amount = typeof t.amount === 'string' ? parseFloat(t.amount) : t.amount
+                const amount = parseAmount(t.amount)
                 const isIncome = t.type === 'income'
                 const parentColor = getParentColor(t.categories)
 
@@ -269,13 +283,13 @@ export default function TransactionsPage() {
             <div className="flex gap-4 text-xs font-medium tabular-nums">
               <span className="text-emerald-700">
                 +{formatCurrency(
-                  filtered.filter(t => t.type === 'income').reduce((sum, t) => sum + (typeof t.amount === 'string' ? parseFloat(t.amount) : t.amount), 0),
+                  filtered.filter(t => t.type === 'income').reduce((sum, t) => sum + (parseAmount(t.amount)), 0),
                   currency, decimals
                 )}
               </span>
               <span className="text-zinc-900">
                 -{formatCurrency(
-                  filtered.filter(t => t.type === 'expense').reduce((sum, t) => sum + (typeof t.amount === 'string' ? parseFloat(t.amount) : t.amount), 0),
+                  filtered.filter(t => t.type === 'expense').reduce((sum, t) => sum + (parseAmount(t.amount)), 0),
                   currency, decimals
                 )}
               </span>

@@ -26,7 +26,6 @@ export async function updateGroupSettings(prevState: any, formData: FormData) {
       .eq('id', groupId)
 
     if (error) {
-      console.error('Supabase error:', error)
       return { error: `Error de base de datos: ${error.message}` }
     }
 
