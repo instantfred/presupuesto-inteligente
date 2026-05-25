@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input'
 import Link from 'next/link'
 import { Wallet, TrendingUp, TrendingDown, ArrowRight, Calendar, AlertTriangle, CheckCircle2, Trash2, ChevronDown } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts'
+import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid, Legend } from 'recharts'
 import { formatCurrency, parseAmount } from '@/utils/currency'
 import { upsertEnvelope, deleteEnvelope } from '@/app/actions/envelopes'
 import { useConfirm } from '@/components/confirm-dialog'
@@ -40,6 +40,7 @@ export default function DashboardPage() {
   const [editingAmounts, setEditingAmounts] = useState<Record<string, string>>({})
   const [savingId, setSavingId] = useState<string | null>(null)
   const [budgetSelectorOpen, setBudgetSelectorOpen] = useState(false)
+  const [monthlyData, setMonthlyData] = useState<{ month: string; ingresos: number; gastos: number }[]>([])
   const confirm = useConfirm()
 
   async function loadData(budgetId?: string) {
@@ -107,6 +108,54 @@ export default function DashboardPage() {
         setTransactions([])
         setCategories([])
         setEnvelopes([])
+      }
+
+      // Load last 6 months of transactions for trend chart
+      const sixMonthsAgo = new Date()
+      sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 5)
+      const startDate = `${sixMonthsAgo.getFullYear()}-${String(sixMonthsAgo.getMonth() + 1).padStart(2, '0')}-01`
+
+      const { data: allTx } = await supabase
+        .from('transactions')
+        .select('amount, type, date')
+        .eq('group_id', groupId)
+        .gte('date', startDate)
+        .order('date')
+
+      if (allTx && allTx.length > 0) {
+        const MONTHS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
+        const grouped: Record<string, { ingresos: number; gastos: number }> = {}
+
+        // Pre-fill last 6 months so we always show them
+        for (let i = 5; i >= 0; i--) {
+          const d = new Date()
+          d.setMonth(d.getMonth() - i)
+          const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+          grouped[key] = { ingresos: 0, gastos: 0 }
+        }
+
+        allTx.forEach(t => {
+          const key = t.date.substring(0, 7) // YYYY-MM
+          if (!grouped[key]) grouped[key] = { ingresos: 0, gastos: 0 }
+          const amt = parseAmount(t.amount)
+          if (t.type === 'income') grouped[key].ingresos += amt
+          else if (t.type === 'expense') grouped[key].gastos += amt
+        })
+
+        const chartData = Object.entries(grouped)
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([key, vals]) => {
+            const [y, m] = key.split('-')
+            return {
+              month: `${MONTHS[parseInt(m) - 1]} ${y.slice(2)}`,
+              ingresos: vals.ingresos,
+              gastos: vals.gastos,
+            }
+          })
+
+        setMonthlyData(chartData)
+      } else {
+        setMonthlyData([])
       }
     } catch {
       setLoadError('Error de conexión. Verifica tu internet e intenta de nuevo.')
@@ -524,33 +573,79 @@ export default function DashboardPage() {
           </div>
 
           {/* Charts */}
-          {pieData.length > 0 && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">Distribución de Gastos</CardTitle>
-              </CardHeader>
-              <CardContent className="h-[220px]">
-                <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
-                  <PieChart>
-                    <Pie
-                      data={pieData}
-                      cx="50%"
-                      cy="50%"
-                      innerRadius={60}
-                      outerRadius={80}
-                      paddingAngle={5}
-                      dataKey="value"
-                    >
-                      {pieData.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={entry.color} />
-                      ))}
-                    </Pie>
-                    <Tooltip formatter={(value: any) => formatCurrency(value, currency, decimals)} />
-                  </PieChart>
-                </ResponsiveContainer>
-              </CardContent>
-            </Card>
-          )}
+          <div className="grid md:grid-cols-2 gap-6">
+            {pieData.length > 0 && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-lg">Distribución de Gastos</CardTitle>
+                  <CardDescription>Período actual</CardDescription>
+                </CardHeader>
+                <CardContent className="h-[220px]">
+                  <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
+                    <PieChart>
+                      <Pie
+                        data={pieData}
+                        cx="50%"
+                        cy="50%"
+                        innerRadius={60}
+                        outerRadius={80}
+                        paddingAngle={5}
+                        dataKey="value"
+                      >
+                        {pieData.map((entry, index) => (
+                          <Cell key={`cell-${index}`} fill={entry.color} />
+                        ))}
+                      </Pie>
+                      <Tooltip formatter={(value: any) => formatCurrency(value, currency, decimals)} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </CardContent>
+              </Card>
+            )}
+
+            {monthlyData.length > 0 && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-lg">Tendencia Mensual</CardTitle>
+                  <CardDescription>Últimos 6 meses</CardDescription>
+                </CardHeader>
+                <CardContent className="h-[220px]">
+                  <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
+                    <BarChart data={monthlyData} margin={{ top: 5, right: 5, left: -15, bottom: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+                      <XAxis
+                        dataKey="month"
+                        tick={{ fontSize: 11 }}
+                        tickLine={false}
+                        axisLine={false}
+                      />
+                      <YAxis
+                        tick={{ fontSize: 11 }}
+                        tickLine={false}
+                        axisLine={false}
+                        tickFormatter={(v) => {
+                          if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(1)}M`
+                          if (v >= 1_000) return `${(v / 1_000).toFixed(0)}K`
+                          return v
+                        }}
+                      />
+                      <Tooltip
+                        formatter={(value: any) => formatCurrency(value, currency, decimals)}
+                        contentStyle={{ fontSize: '12px', borderRadius: '8px' }}
+                      />
+                      <Legend
+                        iconType="circle"
+                        iconSize={8}
+                        wrapperStyle={{ fontSize: '12px' }}
+                      />
+                      <Bar dataKey="ingresos" name="Ingresos" fill="#10b981" radius={[3, 3, 0, 0]} />
+                      <Bar dataKey="gastos" name="Gastos" fill="#ef4444" radius={[3, 3, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </CardContent>
+              </Card>
+            )}
+          </div>
         </>
       )}
     </div>
