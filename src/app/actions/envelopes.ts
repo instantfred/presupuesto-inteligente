@@ -70,7 +70,7 @@ export async function deleteEnvelope(envelopeId: string, budgetId: string) {
     revalidatePath(`/dashboard/budgets/${budgetId}`)
     revalidatePath('/dashboard')
     return { success: true }
-  } catch (error) {
-    return { success: false }
+  } catch {
+    return { error: 'No se pudo eliminar el sobre.' }
   }
 }

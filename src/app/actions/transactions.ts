@@ -110,7 +110,7 @@ export async function deleteTransaction(id: string) {
     revalidatePath('/dashboard/transactions')
     revalidatePath('/dashboard')
     return { success: true }
-  } catch (error) {
-    return { success: false }
+  } catch {
+    return { error: 'No se pudo eliminar el movimiento.' }
   }
 }

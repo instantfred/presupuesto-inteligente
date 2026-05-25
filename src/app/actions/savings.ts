@@ -55,7 +55,7 @@ export async function createSavingsGoal(prevState: any, formData: FormData) {
     }
 
     revalidatePath('/dashboard/savings')
-    return { success: `Meta "${name}" guardada exitosamente.` }
+    return { success: 'Meta guardada exitosamente.' }
   } catch (error: any) {
     return { error: error.message }
   }
@@ -96,7 +96,7 @@ export async function updateSavingsGoal(prevState: any, formData: FormData) {
     }
 
     revalidatePath('/dashboard/savings')
-    return { success: true }
+    return { success: 'Meta actualizada exitosamente.' }
   } catch (error: any) {
     return { error: error.message }
   }
@@ -116,8 +116,8 @@ export async function deleteSavingsGoal(id: string) {
 
     revalidatePath('/dashboard/savings')
     return { success: true }
-  } catch (error) {
-    return { success: false }
+  } catch {
+    return { error: 'No se pudo eliminar la meta.' }
   }
 }
 
@@ -135,8 +135,8 @@ export async function completeSavingsGoal(id: string) {
 
     revalidatePath('/dashboard/savings')
     return { success: true }
-  } catch (error) {
-    return { success: false }
+  } catch {
+    return { error: 'No se pudo completar la meta.' }
   }
 }
 
@@ -154,8 +154,8 @@ export async function archiveSavingsGoal(id: string) {
 
     revalidatePath('/dashboard/savings')
     return { success: true }
-  } catch (error) {
-    return { success: false }
+  } catch {
+    return { error: 'No se pudo archivar la meta.' }
   }
 }
 
@@ -207,7 +207,7 @@ export async function deleteContribution(id: string) {
 
     revalidatePath('/dashboard/savings')
     return { success: true }
-  } catch (error) {
-    return { success: false }
+  } catch {
+    return { error: 'No se pudo eliminar el aporte.' }
   }
 }
