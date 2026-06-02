@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import Link from 'next/link'
-import { Wallet, TrendingUp, TrendingDown, ArrowRight, Calendar, AlertTriangle, CheckCircle2, Trash2, ChevronDown } from 'lucide-react'
+import { Wallet, TrendingUp, TrendingDown, ArrowRight, Calendar, AlertTriangle, CheckCircle2, Trash2, ChevronDown, ChevronUp } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid, Legend } from 'recharts'
 import { formatCurrency, parseAmount } from '@/utils/currency'
@@ -42,6 +42,7 @@ export default function DashboardPage() {
   const [editingAmounts, setEditingAmounts] = useState<Record<string, string>>({})
   const [savingId, setSavingId] = useState<string | null>(null)
   const [budgetSelectorOpen, setBudgetSelectorOpen] = useState(false)
+  const [envelopesOpen, setEnvelopesOpen] = useState(false)
   const [monthlyData, setMonthlyData] = useState<{ month: string; ingresos: number; gastos: number }[]>([])
   const confirm = useConfirm()
 
@@ -404,181 +405,6 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          {/* Envelopes Section */}
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-semibold tracking-tight">Sobres</h3>
-              {envelopes.length > 0 && (
-                <span className={`text-sm font-medium px-3 py-1 rounded-full ${
-                  unassigned < 0 ? 'bg-red-100 text-red-700'
-                  : unassigned === 0 ? 'bg-green-100 text-green-700'
-                  : 'bg-amber-100 text-amber-700'
-                }`}>
-                  {unassigned === 0 ? 'Todo asignado' : `${formatCurrency(unassigned, currency, decimals)} sin asignar`}
-                </span>
-              )}
-            </div>
-
-            {totalIncome === 0 && (
-              <div className="flex items-center gap-2.5 p-3.5 bg-amber-50 border border-amber-200/60 text-amber-800 text-sm rounded-xl">
-                <AlertTriangle className="w-4 h-4 flex-shrink-0 text-amber-500" />
-                <span>Registra un ingreso para empezar a asignar sobres. <Link href="/dashboard/transactions/new" className="underline font-medium">Agregar ingreso</Link></span>
-              </div>
-            )}
-
-            {expenseSubcategories.length === 0 ? (
-              <Card>
-                <CardContent className="p-6 text-center">
-                  <Wallet className="w-10 h-10 mx-auto text-zinc-300 mb-2" />
-                  <p className="text-sm text-zinc-500 mb-3">Crea subcategorías de gasto para asignar sobres.</p>
-                  <Link href="/dashboard/categories">
-                    <Button variant="outline" size="sm">Ir a categorías</Button>
-                  </Link>
-                </CardContent>
-              </Card>
-            ) : (
-              expenseParents.map(parent => {
-                const children = expenseSubcategories.filter(c => c.parent_id === parent.id)
-                if (children.length === 0) return null
-
-                const parentAssigned = children.reduce((sum, c) => {
-                  const env = envelopeMap.get(c.id)
-                  if (!env) return sum
-                  return sum + (parseAmount(env.assigned_amount))
-                }, 0)
-                const parentSpent = children.reduce((sum, c) => sum + getSpent(c.id), 0)
-
-                return (
-                  <Card key={parent.id}>
-                    <CardHeader className="pb-2">
-                      <div className="flex items-center justify-between">
-                        <CardTitle className="text-base flex items-center gap-2">
-                          <div className="w-3 h-3 rounded-full" style={{ backgroundColor: parent.color }} />
-                          {parent.icon && <span>{parent.icon}</span>}
-                          {parent.name}
-                        </CardTitle>
-                        <span className="text-xs text-zinc-400">
-                          {formatCurrency(parentSpent, currency, decimals)} / {formatCurrency(parentAssigned, currency, decimals)}
-                        </span>
-                      </div>
-                    </CardHeader>
-                    <CardContent className="space-y-2">
-                      {children.map(sub => {
-                        const envelope = envelopeMap.get(sub.id)
-                        const assigned = envelope ? parseAmount(envelope.assigned_amount) : 0
-                        const spent = getSpent(sub.id)
-                        const available = assigned - spent
-                        const percentage = assigned > 0 ? Math.min((spent / assigned) * 100, 100) : 0
-                        const isEditing = editingAmounts[sub.id] !== undefined
-                        const isOver = available < 0
-
-                        let barColor = 'bg-green-500'
-                        if (percentage >= 100) barColor = 'bg-red-500'
-                        else if (percentage >= 80) barColor = 'bg-amber-500'
-
-                        return (
-                          <div key={sub.id} className="border rounded-lg p-3 space-y-2">
-                            <div className="flex items-center justify-between">
-                              <div className="flex items-center gap-2">
-                                {sub.icon && <span className="text-sm">{sub.icon}</span>}
-                                <span className="text-sm font-medium">{sub.name}</span>
-                              </div>
-                              <div className="flex items-center gap-2">
-                                {envelope ? (
-                                  <>
-                                    <span className={`text-sm font-semibold ${isOver ? 'text-red-600' : 'text-zinc-700'}`}>
-                                      {formatCurrency(available, currency, decimals)}
-                                    </span>
-                                    <span className="text-xs text-zinc-400">disponible</span>
-                                  </>
-                                ) : (
-                                  <span className="text-xs text-zinc-400">Sin sobre</span>
-                                )}
-                              </div>
-                            </div>
-
-                            {envelope && assigned > 0 && (
-                              <div className="space-y-1">
-                                <div className="h-1.5 bg-zinc-100 rounded-full overflow-hidden">
-                                  <div
-                                    className={`h-full rounded-full transition-all ${barColor}`}
-                                    style={{ width: `${Math.min(percentage, 100)}%` }}
-                                  />
-                                </div>
-                                <div className="flex justify-between text-xs text-zinc-500">
-                                  <span>Gastado: {formatCurrency(spent, currency, decimals)}</span>
-                                  <span>Asignado: {formatCurrency(assigned, currency, decimals)}</span>
-                                </div>
-                              </div>
-                            )}
-
-                            <div className="flex items-center gap-2">
-                              {isEditing ? (
-                                <>
-                                  <Input
-                                    type="number"
-                                    min="0"
-                                    step="0.01"
-                                    value={editingAmounts[sub.id]}
-                                    onChange={e => setEditingAmounts(prev => ({ ...prev, [sub.id]: e.target.value }))}
-                                    className="h-8 w-32 text-sm"
-                                    placeholder="0.00"
-                                    autoFocus
-                                    onKeyDown={e => {
-                                      if (e.key === 'Enter') { e.preventDefault(); handleSaveEnvelope(sub.id) }
-                                      if (e.key === 'Escape') setEditingAmounts(prev => { const n = { ...prev }; delete n[sub.id]; return n })
-                                    }}
-                                  />
-                                  <Button
-                                    size="sm"
-                                    className="h-8"
-                                    onClick={() => handleSaveEnvelope(sub.id)}
-                                    disabled={savingId === sub.id}
-                                  >
-                                    {savingId === sub.id ? '...' : <CheckCircle2 className="w-4 h-4" />}
-                                  </Button>
-                                  <Button
-                                    size="sm"
-                                    variant="ghost"
-                                    className="h-8 text-xs"
-                                    onClick={() => setEditingAmounts(prev => { const n = { ...prev }; delete n[sub.id]; return n })}
-                                  >
-                                    Cancelar
-                                  </Button>
-                                </>
-                              ) : (
-                                <>
-                                  <Button
-                                    size="sm"
-                                    variant="outline"
-                                    className="h-7 text-xs"
-                                    onClick={() => setEditingAmounts(prev => ({ ...prev, [sub.id]: envelope ? String(assigned) : '' }))}
-                                  >
-                                    {envelope ? 'Editar' : 'Asignar'}
-                                  </Button>
-                                  {envelope && (
-                                    <Button
-                                      size="sm"
-                                      variant="ghost"
-                                      className="h-7 text-red-500 hover:text-red-700 hover:bg-red-50"
-                                      onClick={() => handleDeleteEnvelope(envelope.id)}
-                                    >
-                                      <Trash2 className="w-3 h-3" />
-                                    </Button>
-                                  )}
-                                </>
-                              )}
-                            </div>
-                          </div>
-                        )
-                      })}
-                    </CardContent>
-                  </Card>
-                )
-              })
-            )}
-          </div>
-
           {/* Charts */}
           <div className="grid md:grid-cols-2 gap-6">
             {pieData.length > 0 && (
@@ -679,6 +505,189 @@ export default function DashboardPage() {
               </CardContent>
             </Card>
           )}
+
+          {/* Envelopes Section — collapsible */}
+          <div className="space-y-3">
+            <button
+              onClick={() => setEnvelopesOpen(!envelopesOpen)}
+              className="flex items-center justify-between w-full"
+            >
+              <h3 className="text-base font-semibold tracking-tight flex items-center gap-2">
+                Sobres
+                {envelopesOpen ? <ChevronUp className="w-4 h-4 text-muted-foreground" /> : <ChevronDown className="w-4 h-4 text-muted-foreground" />}
+              </h3>
+              {envelopes.length > 0 && (
+                <span className={`text-sm font-medium px-3 py-1 rounded-full ${
+                  unassigned < 0 ? 'bg-red-100 text-red-700'
+                  : unassigned === 0 ? 'bg-green-100 text-green-700'
+                  : 'bg-amber-100 text-amber-700'
+                }`}>
+                  {unassigned === 0 ? 'Todo asignado' : `${formatCurrency(unassigned, currency, decimals)} sin asignar`}
+                </span>
+              )}
+            </button>
+
+            {envelopesOpen && <>
+            {totalIncome === 0 && (
+              <div className="flex items-center gap-2.5 p-3.5 bg-amber-50 border border-amber-200/60 text-amber-800 text-sm rounded-xl">
+                <AlertTriangle className="w-4 h-4 flex-shrink-0 text-amber-500" />
+                <span>Registra un ingreso para empezar a asignar sobres. <Link href="/dashboard/transactions/new" className="underline font-medium">Agregar ingreso</Link></span>
+              </div>
+            )}
+
+            {expenseSubcategories.length === 0 ? (
+              <Card>
+                <CardContent className="p-6 text-center">
+                  <Wallet className="w-10 h-10 mx-auto text-zinc-300 mb-2" />
+                  <p className="text-sm text-zinc-500 mb-3">Crea subcategorías de gasto para asignar sobres.</p>
+                  <Link href="/dashboard/categories">
+                    <Button variant="outline" size="sm">Ir a categorías</Button>
+                  </Link>
+                </CardContent>
+              </Card>
+            ) : (
+              expenseParents.map(parent => {
+                const children = expenseSubcategories.filter(c => c.parent_id === parent.id)
+                if (children.length === 0) return null
+
+                const parentAssigned = children.reduce((sum, c) => {
+                  const env = envelopeMap.get(c.id)
+                  if (!env) return sum
+                  return sum + (parseAmount(env.assigned_amount))
+                }, 0)
+                const parentSpent = children.reduce((sum, c) => sum + getSpent(c.id), 0)
+
+                return (
+                  <Card key={parent.id}>
+                    <CardHeader className="pb-2">
+                      <div className="flex items-center justify-between">
+                        <CardTitle className="text-base flex items-center gap-2">
+                          <div className="w-3 h-3 rounded-full" style={{ backgroundColor: parent.color }} />
+                          {parent.icon && <span>{parent.icon}</span>}
+                          {parent.name}
+                        </CardTitle>
+                        <span className="text-xs text-muted-foreground">
+                          {formatCurrency(parentSpent, currency, decimals)} / {formatCurrency(parentAssigned, currency, decimals)}
+                        </span>
+                      </div>
+                    </CardHeader>
+                    <CardContent className="space-y-2">
+                      {children.map(sub => {
+                        const envelope = envelopeMap.get(sub.id)
+                        const assigned = envelope ? parseAmount(envelope.assigned_amount) : 0
+                        const spent = getSpent(sub.id)
+                        const available = assigned - spent
+                        const percentage = assigned > 0 ? Math.min((spent / assigned) * 100, 100) : 0
+                        const isEditing = editingAmounts[sub.id] !== undefined
+                        const isOver = available < 0
+
+                        let barColor = 'bg-green-500'
+                        if (percentage >= 100) barColor = 'bg-red-500'
+                        else if (percentage >= 80) barColor = 'bg-amber-500'
+
+                        return (
+                          <div key={sub.id} className="border rounded-lg p-3 space-y-2">
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-2">
+                                {sub.icon && <span className="text-sm">{sub.icon}</span>}
+                                <span className="text-sm font-medium">{sub.name}</span>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                {envelope ? (
+                                  <>
+                                    <span className={`text-sm font-semibold ${isOver ? 'text-red-600' : 'text-foreground'}`}>
+                                      {formatCurrency(available, currency, decimals)}
+                                    </span>
+                                    <span className="text-xs text-muted-foreground">disponible</span>
+                                  </>
+                                ) : (
+                                  <span className="text-xs text-muted-foreground">Sin sobre</span>
+                                )}
+                              </div>
+                            </div>
+
+                            {envelope && assigned > 0 && (
+                              <div className="space-y-1">
+                                <div className="h-1.5 bg-zinc-100 dark:bg-zinc-800 rounded-full overflow-hidden">
+                                  <div
+                                    className={`h-full rounded-full transition-all ${barColor}`}
+                                    style={{ width: `${Math.min(percentage, 100)}%` }}
+                                  />
+                                </div>
+                                <div className="flex justify-between text-xs text-muted-foreground">
+                                  <span>Gastado: {formatCurrency(spent, currency, decimals)}</span>
+                                  <span>Asignado: {formatCurrency(assigned, currency, decimals)}</span>
+                                </div>
+                              </div>
+                            )}
+
+                            <div className="flex items-center gap-2">
+                              {isEditing ? (
+                                <>
+                                  <Input
+                                    type="number"
+                                    min="0"
+                                    step="0.01"
+                                    value={editingAmounts[sub.id]}
+                                    onChange={e => setEditingAmounts(prev => ({ ...prev, [sub.id]: e.target.value }))}
+                                    className="h-8 w-32 text-sm"
+                                    placeholder="0.00"
+                                    autoFocus
+                                    onKeyDown={e => {
+                                      if (e.key === 'Enter') { e.preventDefault(); handleSaveEnvelope(sub.id) }
+                                      if (e.key === 'Escape') setEditingAmounts(prev => { const n = { ...prev }; delete n[sub.id]; return n })
+                                    }}
+                                  />
+                                  <Button
+                                    size="sm"
+                                    className="h-8"
+                                    onClick={() => handleSaveEnvelope(sub.id)}
+                                    disabled={savingId === sub.id}
+                                  >
+                                    {savingId === sub.id ? '...' : <CheckCircle2 className="w-4 h-4" />}
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    className="h-8 text-xs"
+                                    onClick={() => setEditingAmounts(prev => { const n = { ...prev }; delete n[sub.id]; return n })}
+                                  >
+                                    Cancelar
+                                  </Button>
+                                </>
+                              ) : (
+                                <>
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-7 text-xs"
+                                    onClick={() => setEditingAmounts(prev => ({ ...prev, [sub.id]: envelope ? String(assigned) : '' }))}
+                                  >
+                                    {envelope ? 'Editar' : 'Asignar'}
+                                  </Button>
+                                  {envelope && (
+                                    <Button
+                                      size="sm"
+                                      variant="ghost"
+                                      className="h-7 text-red-500 hover:text-red-700 hover:bg-red-50"
+                                      onClick={() => handleDeleteEnvelope(envelope.id)}
+                                    >
+                                      <Trash2 className="w-3 h-3" />
+                                    </Button>
+                                  )}
+                                </>
+                              )}
+                            </div>
+                          </div>
+                        )
+                      })}
+                    </CardContent>
+                  </Card>
+                )
+              })
+            )}
+            </>}
+          </div>
         </>
       )}
     </div>

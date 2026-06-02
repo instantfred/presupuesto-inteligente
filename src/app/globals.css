@@ -132,6 +132,28 @@
   animation: fade-slide-in 0.25s ease-out both;
 }
 
+@keyframes fade-slide-out {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+    max-height: 80px;
+  }
+  to {
+    opacity: 0;
+    transform: translateX(40px);
+    max-height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    margin: 0;
+    overflow: hidden;
+  }
+}
+
+.animate-fade-out {
+  animation: fade-slide-out 0.3s ease-in forwards;
+  pointer-events: none;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

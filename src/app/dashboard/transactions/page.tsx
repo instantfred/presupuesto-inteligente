@@ -36,6 +36,7 @@ export default function TransactionsPage() {
   const [filterDateFrom, setFilterDateFrom] = useState('')
   const [filterDateTo, setFilterDateTo] = useState('')
   const [showFilters, setShowFilters] = useState(false)
+  const [deletingIds, setDeletingIds] = useState<Set<string>>(new Set())
   const confirm = useConfirm()
   const { toast } = useToast()
 
@@ -47,14 +48,16 @@ export default function TransactionsPage() {
       variant: 'danger',
     })
     if (!ok) return
-    // Optimistic: remove from UI immediately
-    setTransactions(prev => prev.filter(tx => tx.id !== t.id))
+    // Animate out, then remove
+    setDeletingIds(prev => new Set(prev).add(t.id))
     const result = await deleteTransaction(t.id)
+    // Wait for animation to finish
+    await new Promise(r => setTimeout(r, 300))
+    setDeletingIds(prev => { const next = new Set(prev); next.delete(t.id); return next })
     if (result.error) {
-      // Rollback: restore the transaction
-      setTransactions(prev => [...prev, t].sort((a, b) => b.date.localeCompare(a.date) || b.created_at.localeCompare(a.created_at)))
       toast(result.error, 'error')
     } else {
+      setTransactions(prev => prev.filter(tx => tx.id !== t.id))
       toast('Movimiento eliminado')
     }
   }
@@ -115,6 +118,39 @@ export default function TransactionsPage() {
 
 
 
+  // Categories filtered by selected type, grouped as parent → children
+  const filteredCategories = (() => {
+    const typeCats = filterType === 'all'
+      ? categories
+      : categories.filter(c => c.type === filterType)
+    const parents = typeCats.filter(c => !c.parent_id)
+    const result: { id: string; name: string; parent_id: string | null }[] = []
+    parents.forEach(p => {
+      result.push(p)
+      typeCats.filter(c => c.parent_id === p.id).forEach(sub => result.push(sub))
+    })
+    return result
+  })()
+
+  // Reset category filter when type changes and selected category no longer matches
+  const validCategoryIds = new Set(filteredCategories.map(c => c.id))
+  if (filterCategoryId !== 'all' && !validCategoryIds.has(filterCategoryId)) {
+    setFilterCategoryId('all')
+  }
+
+  // Build set of category IDs that match the filter (including children of a selected parent)
+  const matchingCategoryIds = (() => {
+    if (filterCategoryId === 'all') return null
+    const selected = categories.find(c => c.id === filterCategoryId)
+    if (!selected) return new Set([filterCategoryId])
+    // If it's a parent, include all its children
+    if (!selected.parent_id) {
+      const childIds = categories.filter(c => c.parent_id === selected.id).map(c => c.id)
+      return new Set([selected.id, ...childIds])
+    }
+    return new Set([selected.id])
+  })()
+
   const filtered = transactions.filter(t => {
     // Budget filter
     if (filterBudgetId === 'all') {
@@ -124,8 +160,8 @@ export default function TransactionsPage() {
     }
     // Type filter
     if (filterType !== 'all' && t.type !== filterType) return false
-    // Category filter
-    if (filterCategoryId !== 'all' && t.category_id !== filterCategoryId) return false
+    // Category filter (includes subcategories of selected parent)
+    if (matchingCategoryIds && !matchingCategoryIds.has(t.category_id)) return false
     // Date range filter
     if (filterDateFrom && t.date < filterDateFrom) return false
     if (filterDateTo && t.date > filterDateTo) return false
@@ -290,8 +326,8 @@ export default function TransactionsPage() {
               <label className="text-[11px] font-medium text-muted-foreground mb-1 block">Categoría</label>
               <select value={filterCategoryId} onChange={e => setFilterCategoryId(e.target.value)} className="h-8 text-xs w-full">
                 <option value="all">Todas</option>
-                {categories.map(c => (
-                  <option key={c.id} value={c.id}>{c.name}</option>
+                {filteredCategories.map(c => (
+                  <option key={c.id} value={c.id}>{c.parent_id ? `  ↳ ${c.name}` : c.name}</option>
                 ))}
               </select>
             </div>
@@ -350,7 +386,7 @@ export default function TransactionsPage() {
                 return (
                   <div
                     key={t.id}
-                    className="group animate-fade-in grid grid-cols-[1fr_auto] sm:grid-cols-[1fr_120px_100px_80px] gap-2 items-center px-4 py-2.5 border-b border-border/30 hover:brightness-95 transition-all"
+                    className={`group grid grid-cols-[1fr_auto] sm:grid-cols-[1fr_120px_100px_80px] gap-2 items-center px-4 py-2.5 border-b border-border/30 hover:brightness-95 transition-all ${deletingIds.has(t.id) ? 'animate-fade-out' : 'animate-fade-in'}`}
                     style={parentColor ? {
                       backgroundColor: `${parentColor}12`,
                       borderLeft: `3px solid ${parentColor}`,
@@ -380,7 +416,7 @@ export default function TransactionsPage() {
                     </div>
 
                     {/* Amount */}
-                    <div className={`text-sm font-semibold tabular-nums text-right whitespace-nowrap ${isIncome ? 'text-emerald-700' : 'text-zinc-900'}`}>
+                    <div className={`text-sm font-semibold tabular-nums text-right whitespace-nowrap ${isIncome ? 'text-emerald-700 dark:text-emerald-400' : 'text-foreground'}`}>
                       {isIncome ? '+' : '-'}{formatCurrency(amount, currency, decimals)}
                     </div>
 
@@ -425,13 +461,13 @@ export default function TransactionsPage() {
               {filtered.length} movimiento{filtered.length !== 1 ? 's' : ''}
             </span>
             <div className="flex gap-4 text-xs font-medium tabular-nums">
-              <span className="text-emerald-700">
+              <span className="text-emerald-700 dark:text-emerald-400">
                 +{formatCurrency(
                   filtered.filter(t => t.type === 'income').reduce((sum, t) => sum + (parseAmount(t.amount)), 0),
                   currency, decimals
                 )}
               </span>
-              <span className="text-zinc-900">
+              <span className="text-foreground">
                 -{formatCurrency(
                   filtered.filter(t => t.type === 'expense').reduce((sum, t) => sum + (parseAmount(t.amount)), 0),
                   currency, decimals
