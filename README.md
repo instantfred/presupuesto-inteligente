@@ -9,8 +9,26 @@ Aplicacion web mobile-first para gestion de finanzas personales y familiares. Pe
 - **Base de datos:** [Supabase](https://supabase.com/) (PostgreSQL, RLS, RPCs)
 - **Graficos:** [Recharts](https://recharts.org/)
 - **Iconos:** [Lucide React](https://lucide.dev/)
+- **Testing:** [Vitest](https://vitest.dev/), [Testing Library](https://testing-library.com/)
 - **Lenguaje:** [TypeScript](https://www.typescriptlang.org/)
 - **PWA:** Service Worker + Web App Manifest
+
+## Funcionalidades
+
+- Dashboard con resumen financiero, limite diario seguro, graficos y top gastos
+- Presupuestos por periodo con sobres de gasto (envelope budgeting)
+- Duplicar presupuestos anteriores con sus sobres asignados
+- Registro de ingresos y gastos con categorias jerarquicas (padre/subcategoria)
+- Selector visual de emojis para categorias
+- Filtros avanzados en movimientos (tipo, categoria, rango de fechas, busqueda)
+- Exportar movimientos a CSV
+- Metas de ahorro con proyeccion y tracking de aportes
+- Gestion de miembros del grupo familiar con roles
+- Modo oscuro con persistencia
+- Notificaciones toast para feedback de acciones
+- Optimistic updates con rollback en caso de error
+- Deteccion de sesion expirada con redirect al login
+- PWA instalable en Android e iOS
 
 ## Requisitos previos
 
@@ -86,34 +104,65 @@ Abre [http://localhost:3000](http://localhost:3000) en tu navegador.
 | `npm run build` | Build de produccion |
 | `npm start` | Servidor de produccion |
 | `npm run lint` | Linting con ESLint |
+| `npm test` | Tests en modo watch (re-ejecuta al guardar) |
+| `npm run test:run` | Tests en una sola ejecucion (para CI) |
+
+## Testing
+
+El proyecto usa [Vitest](https://vitest.dev/) con [Testing Library](https://testing-library.com/) para tests unitarios y de componentes.
+
+```bash
+npm test          # modo watch
+npm run test:run  # ejecucion unica
+```
+
+Los tests estan en `src/__tests__/` y cubren:
+
+- **Utilidades:** `parseAmount`, `formatCurrency`, `withAuthGuard`
+- **Componentes:** `EmojiPicker`, sistema de `Toast`
+
+Para agregar un nuevo test, crea un archivo `*.test.ts` o `*.test.tsx` en `src/__tests__/`.
 
 ## Estructura del proyecto
 
 ```
 src/
+  __tests__/            # Tests unitarios y de componentes
   app/
-    actions/          # Server Actions (auth, budgets, categories, envelopes,
-                      #   family, savings, settings, transactions)
-    auth/             # Callback de confirmacion y reset de contrasena
-    dashboard/        # Paginas principales
-      budgets/        #   Presupuestos y detalle con sobres
-      categories/     #   Gestion de categorias
-      savings/        #   Metas de ahorro y contribuciones
-      settings/       #   Preferencias y miembros del grupo
-      transactions/   #   Movimientos (crear, editar, listar)
-    forgot-password/  # Recuperacion de contrasena
-    login/            # Inicio de sesion
-    register/         # Registro de usuario
-  components/         # Componentes reutilizables (nav, confirm-dialog, shadcn ui)
-  utils/              # Clientes Supabase (server, client, middleware),
-                      #   formateo de moneda
+    actions/            # Server Actions (auth, budgets, categories, envelopes,
+                        #   family, savings, settings, transactions)
+    auth/               # Callback de confirmacion y reset de contrasena
+    dashboard/          # Paginas principales
+      budgets/          #   Presupuestos y detalle con sobres
+      categories/       #   Gestion de categorias con selector de emojis
+      savings/          #   Metas de ahorro y contribuciones
+        components/     #   Sub-componentes extraidos (form, cards, projection)
+      settings/         #   Preferencias y miembros del grupo
+      transactions/     #   Movimientos (crear, editar, listar, filtrar, exportar)
+    forgot-password/    # Recuperacion de contrasena
+    login/              # Inicio de sesion
+    register/           # Registro de usuario
+  components/           # Componentes reutilizables
+    confirm-dialog.tsx  #   Dialogo de confirmacion
+    dashboard-nav.tsx   #   Navegacion (sidebar desktop, bottom bar mobile)
+    emoji-picker.tsx    #   Selector visual de emojis por categoria
+    skeletons.tsx       #   Skeleton loaders para cada pagina
+    theme-toggle.tsx    #   Toggle de modo oscuro/claro
+    toast.tsx           #   Sistema de notificaciones toast
+    ui/                 #   Componentes Shadcn UI
+  utils/
+    auth-guard.ts       # Deteccion de sesion expirada con redirect
+    currency.ts         # parseAmount y formatCurrency
+    supabase/           # Clientes Supabase (server, client, middleware)
 public/
-  icon-192.png        # Icono PWA 192x192
-  icon-512.png        # Icono PWA 512x512
-  manifest.json       # Web App Manifest
-  sw.js               # Service Worker (network-first, cache fallback)
+  icon-192.png          # Icono PWA 192x192
+  icon-512.png          # Icono PWA 512x512
+  manifest.json         # Web App Manifest
+  register-sw.js        # Registro del Service Worker
+  sw.js                 # Service Worker (network-first, cache fallback)
 supabase/
   migrations/           # Scripts SQL numerados (001 a 007), ejecutar en orden
+vitest.config.ts        # Configuracion de Vitest
 ```
 
 ## Despliegue en Vercel
@@ -135,11 +184,18 @@ La app se puede instalar como aplicacion nativa en dispositivos moviles:
 ## Arquitectura
 
 - **Zero-Config Multi-Tenancy:** Al registrarse, se crea automaticamente un grupo familiar personal via RPC de Postgres. Sin configuracion manual requerida.
-- **Server Actions:** Todas las mutaciones usan Server Actions de Next.js con validacion server-side.
+- **Server Actions:** Todas las mutaciones usan Server Actions de Next.js con validacion server-side y client-side.
+- **Optimistic Updates:** Las acciones destructivas actualizan la UI inmediatamente con rollback automatico si el servidor falla.
 - **Row Level Security:** Cada tabla tiene politicas RLS que garantizan que los usuarios solo acceden a datos de sus grupos familiares.
 - **Envelope Budgeting:** Sistema de sobres estilo YNAB para asignar limites de gasto por categoria dentro de cada periodo presupuestario.
 - **Mobile-First:** Navegacion adaptativa con bottom bar + header en mobile y sidebar en desktop.
+- **Dark Mode:** Tema oscuro con persistencia en localStorage y deteccion de preferencia del sistema.
 
 ## Contribucion
 
-Crea una rama desde `main`, realiza tus cambios y envia un Pull Request. Verifica que compile correctamente con `npm run build` antes de enviar.
+Crea una rama desde `main`, realiza tus cambios y verifica antes de enviar:
+
+```bash
+npm run test:run  # tests pasan
+npm run build     # compila sin errores
+```
