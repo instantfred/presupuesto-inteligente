@@ -28,6 +28,7 @@ export default function BudgetsPage() {
   const confirm = useConfirm()
 
   const [loadError, setLoadError] = useState<string | null>(null)
+  const [clientError, setClientError] = useState<string | null>(null)
 
   async function loadBudgets() {
     try {
@@ -75,15 +76,19 @@ export default function BudgetsPage() {
     if (!ok) return
 
     setActionLoading(budget.id)
-    await archiveBudget(budget.id)
-    await loadBudgets()
+    const prev = budgets
+    setBudgets(p => p.map(b => b.id === budget.id ? { ...b, archived: true } : b))
+    const result = await archiveBudget(budget.id)
+    if (result.error) setBudgets(prev)
     setActionLoading(null)
   }
 
   async function handleUnarchive(budget: any) {
     setActionLoading(budget.id)
-    await unarchiveBudget(budget.id)
-    await loadBudgets()
+    const prev = budgets
+    setBudgets(p => p.map(b => b.id === budget.id ? { ...b, archived: false } : b))
+    const result = await unarchiveBudget(budget.id)
+    if (result.error) setBudgets(prev)
     setActionLoading(null)
   }
 
@@ -97,8 +102,10 @@ export default function BudgetsPage() {
     if (!ok) return
 
     setActionLoading(budget.id)
-    await deleteBudget(budget.id)
-    await loadBudgets()
+    const prev = budgets
+    setBudgets(p => p.filter(b => b.id !== budget.id))
+    const result = await deleteBudget(budget.id)
+    if (result.error) setBudgets(prev)
     setActionLoading(null)
   }
 
@@ -185,7 +192,19 @@ export default function BudgetsPage() {
             <CardDescription>Define el período de tu presupuesto</CardDescription>
           </CardHeader>
           <CardContent>
-            <form action={formAction} className="space-y-4">
+            <form
+              action={(formData) => {
+                setClientError(null)
+                const start = formData.get('startDate') as string
+                const end = formData.get('endDate') as string
+                if (start && end && end <= start) {
+                  setClientError('La fecha fin debe ser posterior a la fecha inicio.')
+                  return
+                }
+                formAction(formData)
+              }}
+              className="space-y-4"
+            >
               <div className="space-y-2">
                 <Label htmlFor="name">Nombre (Ej: Mayo 2026)</Label>
                 <Input id="name" name="name" required />
@@ -208,8 +227,8 @@ export default function BudgetsPage() {
                 </div>
               </div>
 
-              {state?.error && (
-                <p className="text-sm text-destructive bg-destructive/10 px-3 py-2 rounded-lg">{state.error}</p>
+              {(clientError || state?.error) && (
+                <p className="text-sm text-destructive bg-destructive/10 px-3 py-2 rounded-lg">{clientError || state?.error}</p>
               )}
               {state?.success && (
                 <p className="text-sm text-emerald-700 bg-emerald-50 px-3 py-2 rounded-lg flex items-center gap-2">

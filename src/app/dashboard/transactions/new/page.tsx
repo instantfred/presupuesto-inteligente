@@ -14,6 +14,7 @@ export default function NewTransactionPage() {
   const [budgets, setBudgets] = useState<any[]>([])
   const [categories, setCategories] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
+  const [clientError, setClientError] = useState<string | null>(null)
 
   const [selectedType, setSelectedType] = useState('expense')
   const [selectedMainCategory, setSelectedMainCategory] = useState('')
@@ -102,7 +103,22 @@ export default function NewTransactionPage() {
           <CardDescription>Asigna el movimiento a una categoría</CardDescription>
         </CardHeader>
         <CardContent>
-          <form action={formAction} className="space-y-4">
+          <form
+            action={(formData) => {
+              setClientError(null)
+              const amount = parseFloat(formData.get('amount') as string)
+              if (!amount || amount <= 0) {
+                setClientError('El monto debe ser mayor a 0.')
+                return
+              }
+              if (!formData.get('categoryId')) {
+                setClientError('Selecciona una categoría.')
+                return
+              }
+              formAction(formData)
+            }}
+            className="space-y-4"
+          >
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="type">Tipo</Label>
@@ -179,8 +195,8 @@ export default function NewTransactionPage() {
               <Input id="detail" name="detail" placeholder="Ej: Compra en Walmart" />
             </div>
 
-            {state?.error && (
-              <div className="p-3 bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg">{state.error}</div>
+            {(clientError || state?.error) && (
+              <div className="p-3 bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg">{clientError || state?.error}</div>
             )}
 
             <Button type="submit" className="w-full" disabled={isPending}>

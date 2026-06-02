@@ -4,8 +4,9 @@ import { useEffect, useState } from 'react'
 import { createClient } from '@/utils/supabase/client'
 import { Button } from '@/components/ui/button'
 import Link from 'next/link'
-import { PlusCircle, Edit2, Trash2, Filter, AlertTriangle } from 'lucide-react'
+import { PlusCircle, Edit2, Trash2, Filter, AlertTriangle, Download } from 'lucide-react'
 import { formatCurrency, parseAmount } from '@/utils/currency'
+import { requireAuth } from '@/utils/auth-guard'
 import { deleteTransaction } from '@/app/actions/transactions'
 import { useConfirm } from '@/components/confirm-dialog'
 
@@ -36,16 +37,21 @@ export default function TransactionsPage() {
       variant: 'danger',
     })
     if (!ok) return
-    await deleteTransaction(t.id)
+    // Optimistic: remove from UI immediately
     setTransactions(prev => prev.filter(tx => tx.id !== t.id))
+    const result = await deleteTransaction(t.id)
+    if (result.error) {
+      // Rollback: restore the transaction
+      setTransactions(prev => [...prev, t].sort((a, b) => b.date.localeCompare(a.date) || b.created_at.localeCompare(a.created_at)))
+    }
   }
 
   useEffect(() => {
     async function loadData() {
       try {
-      const supabase = createClient()
-      const { data: { user } } = await supabase.auth.getUser()
+      const user = await requireAuth()
       if (!user) return
+      const supabase = createClient()
 
       const { data: groupId } = await supabase.rpc('ensure_user_group')
       if (!groupId) { setLoading(false); return }
@@ -116,6 +122,34 @@ export default function TransactionsPage() {
     return `${parseInt(d)} ${months[parseInt(m) - 1]} ${y}`
   }
 
+  function exportCSV() {
+    if (filtered.length === 0) return
+
+    const headers = ['Fecha', 'Tipo', 'Categoría', 'Detalle', 'Monto', 'Presupuesto']
+    const rows = filtered.map(t => [
+      t.date,
+      t.type === 'income' ? 'Ingreso' : 'Gasto',
+      t.categories?.name || 'Sin categoría',
+      (t.detail || '').replace(/"/g, '""'),
+      parseAmount(t.amount).toFixed(decimals),
+      t.budgets?.name || '',
+    ])
+
+    const csvContent = [
+      headers.join(','),
+      ...rows.map(row => row.map(cell => `"${cell}"`).join(',')),
+    ].join('\n')
+
+    const BOM = '﻿'
+    const blob = new Blob([BOM + csvContent], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `movimientos-${new Date().toISOString().split('T')[0]}.csv`
+    link.click()
+    URL.revokeObjectURL(url)
+  }
+
   if (loadError) {
     return (
       <div className="flex flex-col items-center justify-center py-20 px-4 text-center">
@@ -135,12 +169,20 @@ export default function TransactionsPage() {
       {/* Header */}
       <div className="flex justify-between items-center">
         <h2 className="text-2xl font-bold tracking-tight">Movimientos</h2>
-        <Link href="/dashboard/transactions/new">
-          <Button size="sm" className="gap-1.5">
-            <PlusCircle className="w-4 h-4" />
-            Nuevo
-          </Button>
-        </Link>
+        <div className="flex items-center gap-2">
+          {filtered.length > 0 && (
+            <Button size="sm" variant="outline" className="gap-1.5" onClick={exportCSV}>
+              <Download className="w-4 h-4" />
+              <span className="hidden sm:inline">CSV</span>
+            </Button>
+          )}
+          <Link href="/dashboard/transactions/new">
+            <Button size="sm" className="gap-1.5">
+              <PlusCircle className="w-4 h-4" />
+              Nuevo
+            </Button>
+          </Link>
+        </div>
       </div>
 
       {/* Budget filter */}

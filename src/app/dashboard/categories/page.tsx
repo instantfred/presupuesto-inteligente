@@ -20,6 +20,7 @@ export default function CategoriesPage() {
   const [editingCategory, setEditingCategory] = useState<any>(null)
   const [selectedIcon, setSelectedIcon] = useState('')
   const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [deletingId, setDeletingId] = useState<string | null>(null)
   const confirm = useConfirm()
 
   async function loadCategories() {
@@ -66,12 +67,16 @@ export default function CategoriesPage() {
     })
     if (!ok) return
     setDeleteError(null)
+    setDeletingId(id)
+    // Optimistic
+    const prev = categories
+    setCategories(p => p.filter(c => c.id !== id))
     const res = await deleteCategory(id)
     if (res.error) {
+      setCategories(prev)
       setDeleteError(res.error)
-    } else {
-      loadCategories()
     }
+    setDeletingId(null)
   }
 
   const mainCategories = categories.filter(c => !c.parent_id)

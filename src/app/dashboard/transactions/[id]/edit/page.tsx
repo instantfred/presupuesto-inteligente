@@ -21,6 +21,7 @@ export default function EditTransactionPage() {
   const [loading, setLoading] = useState(true)
   const [transaction, setTransaction] = useState<any>(null)
 
+  const [clientError, setClientError] = useState<string | null>(null)
   const [selectedType, setSelectedType] = useState('expense')
   const [selectedMainCategory, setSelectedMainCategory] = useState('')
   const [selectedSubCategory, setSelectedSubCategory] = useState('')
@@ -94,7 +95,22 @@ export default function EditTransactionPage() {
           <CardDescription>Actualiza los detalles de este movimiento</CardDescription>
         </CardHeader>
         <CardContent>
-          <form action={formAction} className="space-y-4">
+          <form
+            action={(formData) => {
+              setClientError(null)
+              const amount = parseFloat(formData.get('amount') as string)
+              if (!amount || amount <= 0) {
+                setClientError('El monto debe ser mayor a 0.')
+                return
+              }
+              if (!formData.get('categoryId')) {
+                setClientError('Selecciona una categoría.')
+                return
+              }
+              formAction(formData)
+            }}
+            className="space-y-4"
+          >
             <input type="hidden" name="id" value={transaction.id} />
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
@@ -179,8 +195,8 @@ export default function EditTransactionPage() {
               <Input id="detail" name="detail" defaultValue={transaction.detail || ''} />
             </div>
 
-            {state?.error && (
-              <div className="p-3 bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg">{state.error}</div>
+            {(clientError || state?.error) && (
+              <div className="p-3 bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg">{clientError || state?.error}</div>
             )}
 
             <Button type="submit" className="w-full" disabled={isPending || !finalCategoryId}>

@@ -9,6 +9,7 @@ import { Wallet, TrendingUp, TrendingDown, ArrowRight, Calendar, AlertTriangle, 
 import { useEffect, useMemo, useState } from 'react'
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid, Legend } from 'recharts'
 import { formatCurrency, parseAmount } from '@/utils/currency'
+import { requireAuth } from '@/utils/auth-guard'
 import { upsertEnvelope, deleteEnvelope } from '@/app/actions/envelopes'
 import { useConfirm } from '@/components/confirm-dialog'
 
@@ -46,9 +47,9 @@ export default function DashboardPage() {
   async function loadData(budgetId?: string) {
     try {
       setLoadError(null)
-      const supabase = createClient()
-      const { data: { user } } = await supabase.auth.getUser()
+      const user = await requireAuth()
       if (!user) return
+      const supabase = createClient()
 
       const { data: groupId, error: groupError } = await supabase.rpc('ensure_user_group')
 
@@ -203,8 +204,11 @@ export default function DashboardPage() {
       variant: 'danger',
     })
     if (!ok) return
-    await deleteEnvelope(envelopeId, activeBudget.id)
-    await loadData(activeBudget.id)
+    // Optimistic
+    const prevEnvelopes = envelopes
+    setEnvelopes(prev => prev.filter(e => e.id !== envelopeId))
+    const result = await deleteEnvelope(envelopeId, activeBudget.id)
+    if (result.error) setEnvelopes(prevEnvelopes)
   }
 
   // Memoized calculations — all hooks must run before early returns

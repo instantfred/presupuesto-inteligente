@@ -1,12 +1,32 @@
 'use client'
 
-import { useState } from 'react'
+import { Suspense, useState, useEffect } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { login } from '@/app/actions/auth'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import Link from 'next/link'
 import Image from 'next/image'
+
+function SessionExpiredBanner() {
+  const searchParams = useSearchParams()
+  const [show, setShow] = useState(false)
+
+  useEffect(() => {
+    if (searchParams.get('error') === 'session_expired') {
+      setShow(true)
+    }
+  }, [searchParams])
+
+  if (!show) return null
+
+  return (
+    <div className="p-3 bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded-lg text-center">
+      Tu sesión ha expirado. Inicia sesión nuevamente.
+    </div>
+  )
+}
 
 export default function LoginPage() {
   const [error, setError] = useState<string | null>(null)
@@ -34,6 +54,10 @@ export default function LoginPage() {
             <p className="text-sm text-muted-foreground mt-1">Ingresa a tu Presupuesto Inteligente</p>
           </div>
         </div>
+
+        <Suspense>
+          <SessionExpiredBanner />
+        </Suspense>
 
         <form action={handleSubmit} className="space-y-4">
           <div className="space-y-2">

@@ -13,6 +13,7 @@ import {
 } from '@/app/actions/savings'
 import { Target, Trophy, Archive, ChevronDown, ChevronUp } from 'lucide-react'
 import { parseAmount } from '@/utils/currency'
+import { requireAuth } from '@/utils/auth-guard'
 import { useConfirm } from '@/components/confirm-dialog'
 
 import { SavingsGoalForm } from './components/savings-goal-form'
@@ -68,9 +69,9 @@ export default function SavingsPage() {
   async function loadData() {
     try {
       setLoadError(null)
-      const supabase = createClient()
-      const { data: { user } } = await supabase.auth.getUser()
+      const user = await requireAuth()
       if (!user) return
+      const supabase = createClient()
       const { data: groupId } = await supabase.rpc('ensure_user_group')
       if (!groupId) return
 
@@ -161,8 +162,13 @@ export default function SavingsPage() {
       variant: 'danger',
     })
     if (!ok) return
-    await deleteSavingsGoal(goal.id)
-    await loadData()
+    // Optimistic
+    const prevGoals = goals
+    const prevContribs = contributions
+    setGoals(prev => prev.filter(g => g.id !== goal.id))
+    setContributions(prev => prev.filter(c => c.goal_id !== goal.id))
+    const result = await deleteSavingsGoal(goal.id)
+    if (result.error) { setGoals(prevGoals); setContributions(prevContribs) }
   }
 
   async function handleComplete(goal: Goal) {
@@ -172,13 +178,19 @@ export default function SavingsPage() {
       confirmLabel: 'Completar',
     })
     if (!ok) return
-    await completeSavingsGoal(goal.id)
-    await loadData()
+    // Optimistic
+    const prevGoals = goals
+    setGoals(prev => prev.map(g => g.id === goal.id ? { ...g, status: 'completed' } : g))
+    const result = await completeSavingsGoal(goal.id)
+    if (result.error) setGoals(prevGoals)
   }
 
   async function handleArchive(goal: Goal) {
-    await archiveSavingsGoal(goal.id)
-    await loadData()
+    // Optimistic
+    const prevGoals = goals
+    setGoals(prev => prev.map(g => g.id === goal.id ? { ...g, status: 'archived' } : g))
+    const result = await archiveSavingsGoal(goal.id)
+    if (result.error) setGoals(prevGoals)
   }
 
   async function handleDeleteContribution(id: string) {
@@ -189,8 +201,11 @@ export default function SavingsPage() {
       variant: 'danger',
     })
     if (!ok) return
-    await deleteContribution(id)
-    await loadData()
+    // Optimistic
+    const prevContribs = contributions
+    setContributions(prev => prev.filter(c => c.id !== id))
+    const result = await deleteContribution(id)
+    if (result.error) setContributions(prevContribs)
   }
 
   const activeGoals = goals.filter(g => g.status === 'active')
