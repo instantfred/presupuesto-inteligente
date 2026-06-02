@@ -11,6 +11,7 @@ import { upsertEnvelope, deleteEnvelope } from '@/app/actions/envelopes'
 import { formatCurrency, parseAmount } from '@/utils/currency'
 import { ArrowLeft, Calendar, Trash2, AlertTriangle, CheckCircle2, Wallet } from 'lucide-react'
 import { useConfirm } from '@/components/confirm-dialog'
+import { PageSkeleton } from '@/components/skeletons'
 
 type Category = {
   id: string
@@ -150,7 +151,7 @@ export default function BudgetDetailPage() {
   }
 
   if (loading) {
-    return <div className="p-8 text-center text-zinc-500">Cargando presupuesto...</div>
+    return <PageSkeleton />
   }
 
   if (loadError) {

@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label'
 import { updateTransaction } from '@/app/actions/transactions'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { PageSkeleton } from '@/components/skeletons'
 
 export default function EditTransactionPage() {
   const params = useParams()
@@ -71,7 +72,7 @@ export default function EditTransactionPage() {
   }, [transactionId, router])
 
   if (loading) {
-    return <div className="p-8 text-center text-zinc-500">Cargando transacción...</div>
+    return <PageSkeleton />
   }
 
   if (!transaction) return null

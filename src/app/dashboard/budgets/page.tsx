@@ -6,8 +6,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { createBudget, archiveBudget, unarchiveBudget, deleteBudget } from '@/app/actions/budgets'
+import { createBudget, archiveBudget, unarchiveBudget, deleteBudget, cloneBudget } from '@/app/actions/budgets'
 import { useConfirm } from '@/components/confirm-dialog'
+import { useToast } from '@/components/toast'
 import {
   Calendar,
   CheckCircle,
@@ -16,8 +17,10 @@ import {
   ArchiveRestore,
   Trash2,
   ChevronDown,
+  Copy,
 } from 'lucide-react'
 import Link from 'next/link'
+import { BudgetsSkeleton } from '@/components/skeletons'
 
 export default function BudgetsPage() {
   const [state, formAction, isPending] = useActionState(createBudget, null)
@@ -26,9 +29,12 @@ export default function BudgetsPage() {
   const [archivedOpen, setArchivedOpen] = useState(false)
   const [actionLoading, setActionLoading] = useState<string | null>(null)
   const confirm = useConfirm()
+  const { toast } = useToast()
 
   const [loadError, setLoadError] = useState<string | null>(null)
   const [clientError, setClientError] = useState<string | null>(null)
+  const [cloningFrom, setCloningFrom] = useState<any>(null)
+  const [cloneLoading, setCloneLoading] = useState(false)
 
   async function loadBudgets() {
     try {
@@ -79,7 +85,8 @@ export default function BudgetsPage() {
     const prev = budgets
     setBudgets(p => p.map(b => b.id === budget.id ? { ...b, archived: true } : b))
     const result = await archiveBudget(budget.id)
-    if (result.error) setBudgets(prev)
+    if (result.error) { setBudgets(prev); toast(result.error, 'error') }
+    else toast('Presupuesto archivado')
     setActionLoading(null)
   }
 
@@ -88,7 +95,8 @@ export default function BudgetsPage() {
     const prev = budgets
     setBudgets(p => p.map(b => b.id === budget.id ? { ...b, archived: false } : b))
     const result = await unarchiveBudget(budget.id)
-    if (result.error) setBudgets(prev)
+    if (result.error) { setBudgets(prev); toast(result.error, 'error') }
+    else toast('Presupuesto restaurado')
     setActionLoading(null)
   }
 
@@ -105,14 +113,37 @@ export default function BudgetsPage() {
     const prev = budgets
     setBudgets(p => p.filter(b => b.id !== budget.id))
     const result = await deleteBudget(budget.id)
-    if (result.error) setBudgets(prev)
+    if (result.error) { setBudgets(prev); toast(result.error, 'error') }
+    else toast('Presupuesto eliminado')
     setActionLoading(null)
+  }
+
+  async function handleClone(formData: FormData) {
+    if (!cloningFrom) return
+    setCloneLoading(true)
+    const name = formData.get('cloneName') as string
+    const start = formData.get('cloneStart') as string
+    const end = formData.get('cloneEnd') as string
+    if (start && end && end <= start) {
+      toast('La fecha fin debe ser posterior a la fecha inicio.', 'error')
+      setCloneLoading(false)
+      return
+    }
+    const result = await cloneBudget(cloningFrom.id, name, start, end)
+    if (result.error) {
+      toast(result.error, 'error')
+    } else {
+      toast(`Presupuesto creado con ${result.envelopeCount} sobre${result.envelopeCount !== 1 ? 's' : ''} copiados`)
+      setCloningFrom(null)
+      await loadBudgets()
+    }
+    setCloneLoading(false)
   }
 
   function BudgetItem({ budget, archived = false }: { budget: any; archived?: boolean }) {
     const isLoading = actionLoading === budget.id
     return (
-      <li className={`group ${archived ? 'opacity-60' : ''}`}>
+      <li className={`group animate-fade-in ${archived ? 'opacity-60' : ''}`}>
         <div className="flex items-center gap-2 p-3.5 rounded-xl border border-border/60 hover:border-border hover:bg-secondary/50 transition-all">
           <Link href={`/dashboard/budgets/${budget.id}`} className="flex-1 min-w-0">
             <span className="font-medium text-sm">{budget.name}</span>
@@ -148,6 +179,14 @@ export default function BudgetsPage() {
               </>
             ) : (
               <>
+                <button
+                  onClick={() => setCloningFrom(budget)}
+                  disabled={isLoading}
+                  className="p-1.5 rounded-lg text-muted-foreground/40 hover:text-foreground hover:bg-secondary transition-colors md:opacity-0 md:group-hover:opacity-100"
+                  title="Duplicar"
+                >
+                  <Copy className="h-4 w-4" />
+                </button>
                 <button
                   onClick={() => handleArchive(budget)}
                   disabled={isLoading}
@@ -250,7 +289,7 @@ export default function BudgetsPage() {
             </CardHeader>
             <CardContent>
               {loading ? (
-                <p className="text-sm text-zinc-500 text-center py-4">Cargando...</p>
+                <BudgetsSkeleton />
               ) : activeBudgets.length === 0 ? (
                 <p className="text-sm text-zinc-500 text-center py-4">No tienes presupuestos activos.</p>
               ) : (
@@ -291,6 +330,49 @@ export default function BudgetsPage() {
           )}
         </div>
       </div>
+
+      {/* Clone modal */}
+      {cloningFrom && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onClick={() => setCloningFrom(null)}>
+          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
+          <Card className="relative z-10 w-full max-w-sm" onClick={e => e.stopPropagation()}>
+            <CardHeader>
+              <CardTitle className="text-base flex items-center gap-2">
+                <Copy className="w-4 h-4" /> Duplicar presupuesto
+              </CardTitle>
+              <CardDescription>
+                Se copiarán los {cloningFrom.frequency === 'monthly' ? 'sobres mensuales' : 'sobres quincenales'} de &quot;{cloningFrom.name}&quot;
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form action={handleClone} className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="cloneName">Nombre del nuevo presupuesto</Label>
+                  <Input id="cloneName" name="cloneName" required placeholder="Ej: Junio 2026" />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-2">
+                    <Label htmlFor="cloneStart">Inicio</Label>
+                    <Input id="cloneStart" name="cloneStart" type="date" required />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="cloneEnd">Fin</Label>
+                    <Input id="cloneEnd" name="cloneEnd" type="date" required />
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <Button type="submit" className="flex-1" disabled={cloneLoading}>
+                    {cloneLoading ? 'Creando...' : 'Crear con sobres'}
+                  </Button>
+                  <Button type="button" variant="outline" onClick={() => setCloningFrom(null)}>
+                    Cancelar
+                  </Button>
+                </div>
+              </form>
+            </CardContent>
+          </Card>
+        </div>
+      )}
     </div>
   )
 }

@@ -17,6 +17,7 @@ import {
   PieChart,
   X,
 } from 'lucide-react'
+import { ThemeToggle, ThemeToggleMobile } from '@/components/theme-toggle'
 
 const mainLinks = [
   { href: '/dashboard', label: 'Presupuesto', icon: Wallet },
@@ -53,13 +54,13 @@ export function DashboardNav() {
   return (
     <>
       {/* Mobile Top Bar */}
-      <header className="fixed top-0 left-0 right-0 bg-white/80 backdrop-blur-xl border-b border-border/50 flex items-center gap-2.5 h-12 md:hidden z-50 px-4 pt-safe">
+      <header className="fixed top-0 left-0 right-0 bg-card/80 backdrop-blur-xl border-b border-border/50 flex items-center gap-2.5 h-12 md:hidden z-50 px-4 pt-safe">
         <Image src="/icon-192.png" alt="Presupuesto" width={28} height={28} className="rounded-lg" />
         <span className="font-heading font-bold text-sm tracking-tight">Presupuesto Inteligente</span>
       </header>
 
       {/* Mobile Bottom Navigation */}
-      <nav className="fixed bottom-0 left-0 right-0 bg-white/80 backdrop-blur-xl border-t border-border/50 flex justify-around items-center h-16 md:hidden z-50 px-1 pb-safe">
+      <nav className="fixed bottom-0 left-0 right-0 bg-card/80 backdrop-blur-xl border-t border-border/50 flex justify-around items-center h-16 md:hidden z-50 px-1 pb-safe">
         {mainLinks.map(link => {
           const Icon = link.icon
           const active = isActive(link.href)
@@ -126,8 +127,9 @@ export function DashboardNav() {
               )
             })}
             <div className="border-t border-border/50 pt-4 mt-3">
+              <ThemeToggleMobile />
               {email && (
-                <p className="text-xs text-muted-foreground px-3.5 mb-2 truncate">{email}</p>
+                <p className="text-xs text-muted-foreground px-3.5 mb-2 mt-2 truncate">{email}</p>
               )}
               <form action={logout}>
                 <button
@@ -177,9 +179,10 @@ export function DashboardNav() {
         </div>
 
         {/* User section */}
-        <div className="border-t border-border/50 pt-4">
+        <div className="border-t border-border/50 pt-4 space-y-1">
+          <ThemeToggle />
           {email && (
-            <p className="text-xs text-muted-foreground truncate mb-2 px-3">{email}</p>
+            <p className="text-xs text-muted-foreground truncate mb-1 px-3">{email}</p>
           )}
           <form action={logout}>
             <button

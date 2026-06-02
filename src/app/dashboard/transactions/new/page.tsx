@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { createTransaction } from '@/app/actions/transactions'
 import Link from 'next/link'
+import { PageSkeleton } from '@/components/skeletons'
 
 export default function NewTransactionPage() {
   const [state, formAction, isPending] = useActionState(createTransaction, null)
@@ -62,7 +63,7 @@ export default function NewTransactionPage() {
   }, [selectedMainCategory, categories])
 
   if (loading) {
-    return <div className="p-8 text-center text-zinc-500">Cargando...</div>
+    return <PageSkeleton />
   }
 
   if (budgets.length === 0) {

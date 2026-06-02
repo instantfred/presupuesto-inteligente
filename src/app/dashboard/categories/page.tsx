@@ -10,6 +10,7 @@ import { createCategory, updateCategory, deleteCategory } from '@/app/actions/ca
 import { CheckCircle, Edit2, Trash2, X } from 'lucide-react'
 import { useConfirm } from '@/components/confirm-dialog'
 import { EmojiPicker } from '@/components/emoji-picker'
+import { CategoriesSkeleton } from '@/components/skeletons'
 
 export default function CategoriesPage() {
   const [createState, createAction, isCreating] = useActionState(createCategory, null)
@@ -173,13 +174,13 @@ export default function CategoriesPage() {
               <p className="text-sm text-destructive bg-destructive/10 px-3 py-2 rounded-lg mb-3">{deleteError}</p>
             )}
             {loading ? (
-              <p className="text-sm text-zinc-500 text-center py-4">Cargando...</p>
+              <CategoriesSkeleton />
             ) : mainCategories.length === 0 ? (
               <p className="text-sm text-zinc-500 text-center py-4">No tienes categorías aún. Crea tu primera categoría a la izquierda.</p>
             ) : (
               <ul className="space-y-3">
                 {mainCategories.map(cat => (
-                  <li key={cat.id} className="bg-zinc-50 rounded-lg border overflow-hidden">
+                  <li key={cat.id} className="animate-fade-in bg-secondary rounded-lg border overflow-hidden">
                     <div className="flex items-center justify-between p-3 group">
                       <div className="flex items-center space-x-3">
                         <div className="w-4 h-4 rounded-full flex-shrink-0" style={{ backgroundColor: cat.color }}></div>
@@ -200,7 +201,7 @@ export default function CategoriesPage() {
                     </div>
                     {/* Subcategories */}
                     {categories.filter(sub => sub.parent_id === cat.id).length > 0 && (
-                      <div className="bg-white border-t p-3 pl-8 space-y-2">
+                      <div className="bg-card border-t p-3 pl-8 space-y-2">
                         {categories.filter(sub => sub.parent_id === cat.id).map(sub => (
                           <div key={sub.id} className="flex justify-between items-center text-sm group">
                             <div className="flex items-center space-x-2">

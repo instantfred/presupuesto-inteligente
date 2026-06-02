@@ -90,6 +90,63 @@ export async function unarchiveBudget(budgetId: string) {
   }
 }
 
+export async function cloneBudget(sourceBudgetId: string, name: string, startDate: string, endDate: string) {
+  if (!name || !startDate || !endDate) {
+    return { error: 'Todos los campos son requeridos.' }
+  }
+
+  try {
+    const { groupId, supabase } = await getUserGroupId()
+
+    // Get the source budget to copy its frequency
+    const { data: source } = await supabase
+      .from('budgets')
+      .select('frequency')
+      .eq('id', sourceBudgetId)
+      .eq('group_id', groupId)
+      .single()
+
+    if (!source) return { error: 'Presupuesto origen no encontrado.' }
+
+    // Create the new budget
+    const { data: newBudget, error: createError } = await supabase
+      .from('budgets')
+      .insert([{
+        group_id: groupId,
+        name,
+        frequency: source.frequency,
+        start_date: startDate,
+        end_date: endDate,
+      }])
+      .select('id')
+      .single()
+
+    if (createError || !newBudget) return { error: `Error al crear: ${createError?.message}` }
+
+    // Copy envelopes from source
+    const { data: envelopes } = await supabase
+      .from('budget_envelopes')
+      .select('category_id, assigned_amount')
+      .eq('budget_id', sourceBudgetId)
+
+    if (envelopes && envelopes.length > 0) {
+      const newEnvelopes = envelopes.map(e => ({
+        group_id: groupId,
+        budget_id: newBudget.id,
+        category_id: e.category_id,
+        assigned_amount: e.assigned_amount,
+      }))
+      await supabase.from('budget_envelopes').insert(newEnvelopes)
+    }
+
+    revalidatePath('/dashboard/budgets')
+    revalidatePath('/dashboard')
+    return { success: true, envelopeCount: envelopes?.length || 0 }
+  } catch (error: any) {
+    return { error: error.message }
+  }
+}
+
 export async function deleteBudget(budgetId: string) {
   try {
     const { groupId, supabase } = await getUserGroupId()

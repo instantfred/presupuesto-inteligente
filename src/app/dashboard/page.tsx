@@ -12,6 +12,7 @@ import { formatCurrency, parseAmount } from '@/utils/currency'
 import { requireAuth } from '@/utils/auth-guard'
 import { upsertEnvelope, deleteEnvelope } from '@/app/actions/envelopes'
 import { useConfirm } from '@/components/confirm-dialog'
+import { DashboardSkeleton } from '@/components/skeletons'
 
 type Category = {
   id: string
@@ -284,14 +285,16 @@ export default function DashboardPage() {
     return Object.values(byCategory) as { name: string; value: number; color: string }[]
   }, [transactions])
 
+  const topExpenses = useMemo(() => {
+    return transactions
+      .filter(t => t.type === 'expense')
+      .sort((a, b) => parseAmount(b.amount) - parseAmount(a.amount))
+      .slice(0, 5)
+  }, [transactions])
+
   // Early returns — after all hooks
   if (loading) {
-    return (
-      <div className="flex flex-col items-center justify-center py-20 gap-3">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-zinc-200 border-t-zinc-800" />
-        <p className="text-sm text-muted-foreground">Cargando tu presupuesto...</p>
-      </div>
-    )
+    return <DashboardSkeleton />
   }
 
   if (loadError) {
@@ -650,6 +653,32 @@ export default function DashboardPage() {
               </Card>
             )}
           </div>
+
+          {/* Top expenses */}
+          {topExpenses.length > 0 && (
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-lg">Gastos más grandes</CardTitle>
+                <CardDescription>Top 5 del período actual</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-2">
+                  {topExpenses.map((t, i) => (
+                    <div key={t.id} className="flex items-center gap-3 py-1.5">
+                      <span className="text-xs font-bold text-muted-foreground w-5 text-right">{i + 1}</span>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium truncate">{t.detail || t.categories?.name || 'Sin detalle'}</p>
+                        <p className="text-xs text-muted-foreground">{t.categories?.name} · {t.date}</p>
+                      </div>
+                      <span className="text-sm font-semibold tabular-nums text-right">
+                        {formatCurrency(parseAmount(t.amount), currency, decimals)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          )}
         </>
       )}
     </div>

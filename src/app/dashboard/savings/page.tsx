@@ -15,6 +15,7 @@ import { Target, Trophy, Archive, ChevronDown, ChevronUp } from 'lucide-react'
 import { parseAmount } from '@/utils/currency'
 import { requireAuth } from '@/utils/auth-guard'
 import { useConfirm } from '@/components/confirm-dialog'
+import { useToast } from '@/components/toast'
 
 import { SavingsGoalForm } from './components/savings-goal-form'
 import { SavingsProjection } from './components/savings-projection'
@@ -65,6 +66,7 @@ export default function SavingsPage() {
   const [showArchived, setShowArchived] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
   const confirm = useConfirm()
+  const { toast } = useToast()
 
   async function loadData() {
     try {
@@ -168,7 +170,8 @@ export default function SavingsPage() {
     setGoals(prev => prev.filter(g => g.id !== goal.id))
     setContributions(prev => prev.filter(c => c.goal_id !== goal.id))
     const result = await deleteSavingsGoal(goal.id)
-    if (result.error) { setGoals(prevGoals); setContributions(prevContribs) }
+    if (result.error) { setGoals(prevGoals); setContributions(prevContribs); toast(result.error, 'error') }
+    else toast('Meta eliminada')
   }
 
   async function handleComplete(goal: Goal) {
@@ -182,7 +185,8 @@ export default function SavingsPage() {
     const prevGoals = goals
     setGoals(prev => prev.map(g => g.id === goal.id ? { ...g, status: 'completed' } : g))
     const result = await completeSavingsGoal(goal.id)
-    if (result.error) setGoals(prevGoals)
+    if (result.error) { setGoals(prevGoals); toast(result.error, 'error') }
+    else toast('Meta completada')
   }
 
   async function handleArchive(goal: Goal) {
@@ -190,7 +194,8 @@ export default function SavingsPage() {
     const prevGoals = goals
     setGoals(prev => prev.map(g => g.id === goal.id ? { ...g, status: 'archived' } : g))
     const result = await archiveSavingsGoal(goal.id)
-    if (result.error) setGoals(prevGoals)
+    if (result.error) { setGoals(prevGoals); toast(result.error, 'error') }
+    else toast('Meta archivada')
   }
 
   async function handleDeleteContribution(id: string) {
@@ -205,7 +210,8 @@ export default function SavingsPage() {
     const prevContribs = contributions
     setContributions(prev => prev.filter(c => c.id !== id))
     const result = await deleteContribution(id)
-    if (result.error) setContributions(prevContribs)
+    if (result.error) { setContributions(prevContribs); toast(result.error, 'error') }
+    else toast('Aporte eliminado')
   }
 
   const activeGoals = goals.filter(g => g.status === 'active')
