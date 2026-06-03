@@ -75,6 +75,7 @@ Los scripts estan en `supabase/migrations/`, numerados en orden de ejecucion:
 | `005_savings_v2.sql` | Columna `status` en savings_goals (active/completed/archived), tabla `savings_contributions` para tracking de aportes |
 | `006_profiles_members.sql` | Tabla `profiles` sincronizada con auth.users via trigger, RPCs de gestion de miembros (`get_group_members`, `update_member_role`, `remove_group_member`) |
 | `007_budget_archive.sql` | Columna `archived` en budgets para ocultar presupuestos antiguos |
+| `008_envelope_notes.sql` | Columna `notes` en budget_envelopes para documentar el desglose del monto asignado |
 
 > **Nota:** Si necesitas la funcionalidad de invitar miembros por correo, debes crear manualmente el RPC `invite_user_by_email` en Supabase. Este busca un usuario registrado en `auth.users` por email y lo agrega al grupo familiar indicado.
 

@@ -27,6 +27,7 @@ type Envelope = {
   id: string
   category_id: string
   assigned_amount: number
+  notes: string | null
 }
 
 export default function DashboardPage() {
@@ -40,6 +41,7 @@ export default function DashboardPage() {
   const [categories, setCategories] = useState<Category[]>([])
   const [envelopes, setEnvelopes] = useState<Envelope[]>([])
   const [editingAmounts, setEditingAmounts] = useState<Record<string, string>>({})
+  const [editingNotes, setEditingNotes] = useState<Record<string, string>>({})
   const [savingId, setSavingId] = useState<string | null>(null)
   const [budgetSelectorOpen, setBudgetSelectorOpen] = useState(false)
   const [envelopesOpen, setEnvelopesOpen] = useState(false)
@@ -184,15 +186,13 @@ export default function DashboardPage() {
     formData.set('budgetId', activeBudget.id)
     formData.set('categoryId', categoryId)
     formData.set('assignedAmount', amount)
+    formData.set('notes', editingNotes[categoryId] ?? '')
 
     const result = await upsertEnvelope(null, formData)
     if (result.success) {
       await loadData(activeBudget.id)
-      setEditingAmounts(prev => {
-        const next = { ...prev }
-        delete next[categoryId]
-        return next
-      })
+      setEditingAmounts(prev => { const n = { ...prev }; delete n[categoryId]; return n })
+      setEditingNotes(prev => { const n = { ...prev }; delete n[categoryId]; return n })
     }
     setSavingId(null)
   }
@@ -621,47 +621,60 @@ export default function DashboardPage() {
                               </div>
                             )}
 
-                            <div className="flex items-center gap-2">
+                            {/* Notes display */}
+                            {!isEditing && envelope?.notes && (
+                              <p className="text-xs text-muted-foreground whitespace-pre-line bg-secondary/50 rounded-md px-2.5 py-1.5">{envelope.notes}</p>
+                            )}
+
+                            <div className="space-y-2">
                               {isEditing ? (
                                 <>
-                                  <Input
-                                    type="number"
-                                    min="0"
-                                    step="0.01"
-                                    value={editingAmounts[sub.id]}
-                                    onChange={e => setEditingAmounts(prev => ({ ...prev, [sub.id]: e.target.value }))}
-                                    className="h-8 w-32 text-sm"
-                                    placeholder="0.00"
-                                    autoFocus
-                                    onKeyDown={e => {
-                                      if (e.key === 'Enter') { e.preventDefault(); handleSaveEnvelope(sub.id) }
-                                      if (e.key === 'Escape') setEditingAmounts(prev => { const n = { ...prev }; delete n[sub.id]; return n })
-                                    }}
+                                  <div className="flex items-center gap-2">
+                                    <Input
+                                      type="number"
+                                      min="0"
+                                      step="0.01"
+                                      value={editingAmounts[sub.id]}
+                                      onChange={e => setEditingAmounts(prev => ({ ...prev, [sub.id]: e.target.value }))}
+                                      className="h-8 w-32 text-sm"
+                                      placeholder="0.00"
+                                      autoFocus
+                                      onKeyDown={e => {
+                                        if (e.key === 'Enter') { e.preventDefault(); handleSaveEnvelope(sub.id) }
+                                        if (e.key === 'Escape') { setEditingAmounts(prev => { const n = { ...prev }; delete n[sub.id]; return n }); setEditingNotes(prev => { const n = { ...prev }; delete n[sub.id]; return n }) }
+                                      }}
+                                    />
+                                    <Button
+                                      size="sm"
+                                      className="h-8"
+                                      onClick={() => handleSaveEnvelope(sub.id)}
+                                      disabled={savingId === sub.id}
+                                    >
+                                      {savingId === sub.id ? '...' : <CheckCircle2 className="w-4 h-4" />}
+                                    </Button>
+                                    <Button
+                                      size="sm"
+                                      variant="ghost"
+                                      className="h-8 text-xs"
+                                      onClick={() => { setEditingAmounts(prev => { const n = { ...prev }; delete n[sub.id]; return n }); setEditingNotes(prev => { const n = { ...prev }; delete n[sub.id]; return n }) }}
+                                    >
+                                      Cancelar
+                                    </Button>
+                                  </div>
+                                  <textarea
+                                    value={editingNotes[sub.id] ?? ''}
+                                    onChange={e => setEditingNotes(prev => ({ ...prev, [sub.id]: e.target.value }))}
+                                    className="w-full text-xs rounded-md border border-input bg-transparent px-2.5 py-1.5 min-h-[52px] resize-none focus:border-ring focus:ring-3 focus:ring-ring/50 focus:outline-none"
+                                    placeholder="Ej: Citas ₡15,000 + Medicinas ₡8,000"
                                   />
-                                  <Button
-                                    size="sm"
-                                    className="h-8"
-                                    onClick={() => handleSaveEnvelope(sub.id)}
-                                    disabled={savingId === sub.id}
-                                  >
-                                    {savingId === sub.id ? '...' : <CheckCircle2 className="w-4 h-4" />}
-                                  </Button>
-                                  <Button
-                                    size="sm"
-                                    variant="ghost"
-                                    className="h-8 text-xs"
-                                    onClick={() => setEditingAmounts(prev => { const n = { ...prev }; delete n[sub.id]; return n })}
-                                  >
-                                    Cancelar
-                                  </Button>
                                 </>
                               ) : (
-                                <>
+                                <div className="flex items-center gap-2">
                                   <Button
                                     size="sm"
                                     variant="outline"
                                     className="h-7 text-xs"
-                                    onClick={() => setEditingAmounts(prev => ({ ...prev, [sub.id]: envelope ? String(assigned) : '' }))}
+                                    onClick={() => { setEditingAmounts(prev => ({ ...prev, [sub.id]: envelope ? String(assigned) : '' })); setEditingNotes(prev => ({ ...prev, [sub.id]: envelope?.notes || '' })) }}
                                   >
                                     {envelope ? 'Editar' : 'Asignar'}
                                   </Button>
@@ -675,7 +688,7 @@ export default function DashboardPage() {
                                       <Trash2 className="w-3 h-3" />
                                     </Button>
                                   )}
-                                </>
+                                </div>
                               )}
                             </div>
                           </div>

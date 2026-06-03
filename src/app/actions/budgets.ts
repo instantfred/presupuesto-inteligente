@@ -126,7 +126,7 @@ export async function cloneBudget(sourceBudgetId: string, name: string, startDat
     // Copy envelopes from source
     const { data: envelopes } = await supabase
       .from('budget_envelopes')
-      .select('category_id, assigned_amount')
+      .select('category_id, assigned_amount, notes')
       .eq('budget_id', sourceBudgetId)
 
     if (envelopes && envelopes.length > 0) {
@@ -135,6 +135,7 @@ export async function cloneBudget(sourceBudgetId: string, name: string, startDat
         budget_id: newBudget.id,
         category_id: e.category_id,
         assigned_amount: e.assigned_amount,
+        notes: e.notes,
       }))
       await supabase.from('budget_envelopes').insert(newEnvelopes)
     }

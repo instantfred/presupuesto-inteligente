@@ -18,6 +18,7 @@ export async function upsertEnvelope(prevState: any, formData: FormData) {
   const budgetId = formData.get('budgetId') as string
   const categoryId = formData.get('categoryId') as string
   const assignedAmount = formData.get('assignedAmount') as string
+  const notes = formData.get('notes') as string | null
 
   if (!budgetId || !categoryId || !assignedAmount) {
     return { error: 'Todos los campos son requeridos.' }
@@ -39,6 +40,7 @@ export async function upsertEnvelope(prevState: any, formData: FormData) {
           budget_id: budgetId,
           category_id: categoryId,
           assigned_amount: amount,
+          notes: notes || null,
         },
         { onConflict: 'budget_id,category_id' }
       )
