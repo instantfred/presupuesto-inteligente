@@ -7,9 +7,9 @@ import { createClient } from '@/utils/supabase/client'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { upsertEnvelope, deleteEnvelope } from '@/app/actions/envelopes'
+import { upsertEnvelope, deleteEnvelope, setEnvelopeClosed } from '@/app/actions/envelopes'
 import { formatCurrency, parseAmount } from '@/utils/currency'
-import { ArrowLeft, Calendar, Trash2, AlertTriangle, CheckCircle2, Wallet } from 'lucide-react'
+import { ArrowLeft, Calendar, Trash2, AlertTriangle, CheckCircle2, Wallet, Lock, Unlock } from 'lucide-react'
 import { useConfirm } from '@/components/confirm-dialog'
 import { PageSkeleton } from '@/components/skeletons'
 
@@ -27,6 +27,8 @@ type Envelope = {
   category_id: string
   assigned_amount: number
   notes: string | null
+  closed?: boolean
+  closed_at?: string | null
 }
 
 type Transaction = {
@@ -136,6 +138,14 @@ export default function BudgetDetailPage() {
       setEditingNotes(prev => { const n = { ...prev }; delete n[categoryId]; return n })
     }
     setSavingId(null)
+  }
+
+  async function handleToggleClosed(envelopeId: string, closed: boolean) {
+    // Optimistic
+    const prevEnvelopes = envelopes
+    setEnvelopes(prev => prev.map(e => e.id === envelopeId ? { ...e, closed } : e))
+    const result = await setEnvelopeClosed(envelopeId, budgetId, closed)
+    if (result.error) setEnvelopes(prevEnvelopes)
   }
 
   async function handleDeleteEnvelope(envelopeId: string) {
@@ -279,11 +289,21 @@ export default function BudgetDetailPage() {
                   const available = assigned - spent
                   const percentage = assigned > 0 ? Math.min((spent / assigned) * 100, 100) : 0
                   const isEditing = editingAmounts[sub.id] !== undefined
-                  const isOver = available < 0
+                  const isClosed = !!envelope?.closed
+                  // Tolerancia para redondeo de decimales
+                  const isMet = assigned > 0 && Math.abs(available) < 0.005
+                  const isOver = available < -0.005
+                  // Veredicto final cuando el sobre está cerrado: meta cumplida
+                  // si el gasto se mantuvo dentro de lo asignado.
+                  const goalMet = isClosed && available >= -0.005
 
                   let barColor = 'bg-green-500'
-                  if (percentage >= 100) barColor = 'bg-red-500'
+                  if (isClosed) barColor = goalMet ? 'bg-blue-500' : 'bg-red-500'
+                  else if (isOver) barColor = 'bg-red-500'
+                  else if (isMet) barColor = 'bg-blue-500'
                   else if (percentage >= 80) barColor = 'bg-amber-500'
+
+                  const barPulse = !isClosed && (isMet || isOver)
 
                   return (
                     <div key={sub.id} className="border rounded-lg p-3 space-y-2">
@@ -291,14 +311,50 @@ export default function BudgetDetailPage() {
                         <div className="flex items-center gap-2">
                           {sub.icon && <span className="text-sm">{sub.icon}</span>}
                           <span className="text-sm font-medium">{sub.name}</span>
+                          {isClosed && (
+                            <span className="flex items-center gap-1 text-[10px] font-medium uppercase tracking-wide text-zinc-500 bg-zinc-100 px-1.5 py-0.5 rounded-full">
+                              <Lock className="w-2.5 h-2.5" /> Cerrado
+                            </span>
+                          )}
                         </div>
                         <div className="flex items-center gap-2">
-                          {envelope ? (
-                            <>
-                              <span className={`text-sm font-semibold ${isOver ? 'text-red-600' : 'text-zinc-700'}`}>
+                          {isClosed ? (
+                            goalMet ? (
+                              <span className="flex items-center gap-1 text-sm font-semibold text-blue-600">
+                                <CheckCircle2 className="w-4 h-4" />
+                                Meta cumplida
+                              </span>
+                            ) : (
+                              <span className="flex items-center gap-1 text-sm font-semibold text-red-600">
+                                <AlertTriangle className="w-4 h-4" />
+                                Meta no cumplida
+                              </span>
+                            )
+                          ) : envelope ? (
+                            isMet ? (
+                              <span className="flex items-center gap-1 text-sm font-semibold text-blue-600">
+                                <CheckCircle2 className="w-4 h-4" />
+                                Meta cumplida
+                              </span>
+                            ) : isOver ? (
+                              <span className="flex items-center gap-1 text-sm font-semibold text-red-600">
+                                <AlertTriangle className="w-4 h-4 animate-pulse" />
                                 {formatCurrency(available, currency, decimals)}
                               </span>
-                              <span className="text-xs text-zinc-400">disponible</span>
+                            ) : (
+                              <>
+                                <span className="text-sm font-semibold text-zinc-700">
+                                  {formatCurrency(available, currency, decimals)}
+                                </span>
+                                <span className="text-xs text-zinc-400">disponible</span>
+                              </>
+                            )
+                          ) : spent > 0 ? (
+                            <>
+                              <span className="text-sm font-semibold text-amber-600">
+                                {formatCurrency(spent, currency, decimals)}
+                              </span>
+                              <span className="text-xs text-zinc-400">gastado</span>
                             </>
                           ) : (
                             <span className="text-xs text-zinc-400">Sin sobre</span>
@@ -308,9 +364,9 @@ export default function BudgetDetailPage() {
 
                       {envelope && assigned > 0 && (
                         <div className="space-y-1">
-                          <div className="h-2 bg-zinc-100 rounded-full overflow-hidden">
+                          <div className={`h-2 bg-zinc-100 rounded-full overflow-hidden ${(isMet || goalMet) ? 'ring-2 ring-blue-500/30' : ''} ${(isOver || (isClosed && !goalMet)) ? 'ring-2 ring-red-500/30' : ''}`}>
                             <div
-                              className={`h-full rounded-full transition-all ${barColor}`}
+                              className={`h-full rounded-full transition-all ${barColor} ${barPulse ? 'animate-pulse' : ''}`}
                               style={{ width: `${Math.min(percentage, 100)}%` }}
                             />
                           </div>
@@ -318,6 +374,18 @@ export default function BudgetDetailPage() {
                             <span>Gastado: {formatCurrency(spent, currency, decimals)}</span>
                             <span>Asignado: {formatCurrency(assigned, currency, decimals)}</span>
                           </div>
+                          {isClosed && goalMet && available > 0.005 && (
+                            <p className="flex items-center gap-1 text-xs font-medium text-blue-600">
+                              <CheckCircle2 className="w-3 h-3" />
+                              Cumplida — ahorraste {formatCurrency(available, currency, decimals)}
+                            </p>
+                          )}
+                          {isOver && (
+                            <p className="flex items-center gap-1 text-xs font-medium text-red-600">
+                              <AlertTriangle className="w-3 h-3" />
+                              Sobregiro de {formatCurrency(Math.abs(available), currency, decimals)}
+                            </p>
+                          )}
                         </div>
                       )}
 
@@ -378,6 +446,37 @@ export default function BudgetDetailPage() {
                             >
                               {envelope ? 'Editar monto' : 'Asignar sobre'}
                             </Button>
+                            {!envelope && spent > 0 && (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-8 text-xs"
+                                onClick={() => { setEditingAmounts(prev => ({ ...prev, [sub.id]: String(spent) })); setEditingNotes(prev => ({ ...prev, [sub.id]: '' })) }}
+                              >
+                                Asignar lo gastado
+                              </Button>
+                            )}
+                            {envelope && (
+                              isClosed ? (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  className="h-8 text-xs"
+                                  onClick={() => handleToggleClosed(envelope.id, false)}
+                                >
+                                  <Unlock className="w-3 h-3 mr-1" /> Reabrir
+                                </Button>
+                              ) : (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  className="h-8 text-xs"
+                                  onClick={() => handleToggleClosed(envelope.id, true)}
+                                >
+                                  <Lock className="w-3 h-3 mr-1" /> Terminar
+                                </Button>
+                              )
+                            )}
                             {envelope && (
                               <Button
                                 size="sm"
