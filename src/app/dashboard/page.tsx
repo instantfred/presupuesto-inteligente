@@ -5,12 +5,12 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import Link from 'next/link'
-import { Wallet, TrendingUp, TrendingDown, ArrowRight, Calendar, AlertTriangle, CheckCircle2, Trash2, ChevronDown, ChevronUp } from 'lucide-react'
+import { Wallet, TrendingUp, TrendingDown, ArrowRight, Calendar, AlertTriangle, CheckCircle2, Trash2, ChevronDown, ChevronUp, Lock, Unlock } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid, Legend } from 'recharts'
 import { formatCurrency, parseAmount } from '@/utils/currency'
 import { requireAuth } from '@/utils/auth-guard'
-import { upsertEnvelope, deleteEnvelope } from '@/app/actions/envelopes'
+import { upsertEnvelope, deleteEnvelope, setEnvelopeClosed } from '@/app/actions/envelopes'
 import { useConfirm } from '@/components/confirm-dialog'
 import { DashboardSkeleton } from '@/components/skeletons'
 
@@ -28,6 +28,8 @@ type Envelope = {
   category_id: string
   assigned_amount: number
   notes: string | null
+  closed?: boolean
+  closed_at?: string | null
 }
 
 export default function DashboardPage() {
@@ -195,6 +197,15 @@ export default function DashboardPage() {
       setEditingNotes(prev => { const n = { ...prev }; delete n[categoryId]; return n })
     }
     setSavingId(null)
+  }
+
+  async function handleToggleClosed(envelopeId: string, closed: boolean) {
+    if (!activeBudget) return
+    // Optimistic
+    const prevEnvelopes = envelopes
+    setEnvelopes(prev => prev.map(e => e.id === envelopeId ? { ...e, closed } : e))
+    const result = await setEnvelopeClosed(envelopeId, activeBudget.id, closed)
+    if (result.error) setEnvelopes(prevEnvelopes)
   }
 
   async function handleDeleteEnvelope(envelopeId: string) {
@@ -639,14 +650,21 @@ export default function DashboardPage() {
                         const available = assigned - spent
                         const percentage = assigned > 0 ? Math.min((spent / assigned) * 100, 100) : 0
                         const isEditing = editingAmounts[sub.id] !== undefined
+                        const isClosed = !!envelope?.closed
                         // Tolerancia para redondeo de decimales
                         const isMet = assigned > 0 && Math.abs(available) < 0.005
                         const isOver = available < -0.005
+                        // Veredicto final cuando el sobre está cerrado: meta cumplida
+                        // si el gasto se mantuvo dentro de lo asignado.
+                        const goalMet = isClosed && available >= -0.005
 
                         let barColor = 'bg-green-500'
-                        if (isOver) barColor = 'bg-red-500'
+                        if (isClosed) barColor = goalMet ? 'bg-blue-500' : 'bg-red-500'
+                        else if (isOver) barColor = 'bg-red-500'
                         else if (isMet) barColor = 'bg-blue-500'
                         else if (percentage >= 80) barColor = 'bg-amber-500'
+
+                        const barPulse = !isClosed && (isMet || isOver)
 
                         return (
                           <div key={sub.id} className="border rounded-lg p-3 space-y-2">
@@ -654,9 +672,26 @@ export default function DashboardPage() {
                               <div className="flex items-center gap-2">
                                 {sub.icon && <span className="text-sm">{sub.icon}</span>}
                                 <span className="text-sm font-medium">{sub.name}</span>
+                                {isClosed && (
+                                  <span className="flex items-center gap-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground bg-secondary px-1.5 py-0.5 rounded-full">
+                                    <Lock className="w-2.5 h-2.5" /> Cerrado
+                                  </span>
+                                )}
                               </div>
                               <div className="flex items-center gap-2">
-                                {envelope ? (
+                                {isClosed ? (
+                                  goalMet ? (
+                                    <span className="flex items-center gap-1 text-sm font-semibold text-blue-600">
+                                      <CheckCircle2 className="w-4 h-4" />
+                                      Meta cumplida
+                                    </span>
+                                  ) : (
+                                    <span className="flex items-center gap-1 text-sm font-semibold text-red-600">
+                                      <AlertTriangle className="w-4 h-4" />
+                                      Meta no cumplida
+                                    </span>
+                                  )
+                                ) : envelope ? (
                                   isMet ? (
                                     <span className="flex items-center gap-1 text-sm font-semibold text-blue-600">
                                       <CheckCircle2 className="w-4 h-4" />
@@ -690,9 +725,9 @@ export default function DashboardPage() {
 
                             {envelope && assigned > 0 && (
                               <div className="space-y-1">
-                                <div className={`h-1.5 bg-zinc-100 dark:bg-zinc-800 rounded-full overflow-hidden ${isMet ? 'ring-2 ring-blue-500/30' : ''} ${isOver ? 'ring-2 ring-red-500/30' : ''}`}>
+                                <div className={`h-1.5 bg-zinc-100 dark:bg-zinc-800 rounded-full overflow-hidden ${(isMet || goalMet) ? 'ring-2 ring-blue-500/30' : ''} ${(isOver || (isClosed && !goalMet)) ? 'ring-2 ring-red-500/30' : ''}`}>
                                   <div
-                                    className={`h-full rounded-full transition-all ${barColor} ${(isMet || isOver) ? 'animate-pulse' : ''}`}
+                                    className={`h-full rounded-full transition-all ${barColor} ${barPulse ? 'animate-pulse' : ''}`}
                                     style={{ width: `${Math.min(percentage, 100)}%` }}
                                   />
                                 </div>
@@ -700,6 +735,12 @@ export default function DashboardPage() {
                                   <span>Gastado: {formatCurrency(spent, currency, decimals)}</span>
                                   <span>Asignado: {formatCurrency(assigned, currency, decimals)}</span>
                                 </div>
+                                {isClosed && goalMet && available > 0.005 && (
+                                  <p className="flex items-center gap-1 text-xs font-medium text-blue-600">
+                                    <CheckCircle2 className="w-3 h-3" />
+                                    Cumplida — ahorraste {formatCurrency(available, currency, decimals)}
+                                  </p>
+                                )}
                                 {isOver && (
                                   <p className="flex items-center gap-1 text-xs font-medium text-red-600">
                                     <AlertTriangle className="w-3 h-3" />
@@ -775,6 +816,27 @@ export default function DashboardPage() {
                                     >
                                       Asignar lo gastado
                                     </Button>
+                                  )}
+                                  {envelope && (
+                                    isClosed ? (
+                                      <Button
+                                        size="sm"
+                                        variant="ghost"
+                                        className="h-7 text-xs"
+                                        onClick={() => handleToggleClosed(envelope.id, false)}
+                                      >
+                                        <Unlock className="w-3 h-3 mr-1" /> Reabrir
+                                      </Button>
+                                    ) : (
+                                      <Button
+                                        size="sm"
+                                        variant="ghost"
+                                        className="h-7 text-xs"
+                                        onClick={() => handleToggleClosed(envelope.id, true)}
+                                      >
+                                        <Lock className="w-3 h-3 mr-1" /> Terminar
+                                      </Button>
+                                    )
                                   )}
                                   {envelope && (
                                     <Button

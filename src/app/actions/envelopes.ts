@@ -57,6 +57,26 @@ export async function upsertEnvelope(prevState: any, formData: FormData) {
   }
 }
 
+export async function setEnvelopeClosed(envelopeId: string, budgetId: string, closed: boolean) {
+  try {
+    const { groupId, supabase } = await getUserGroupId()
+
+    const { error } = await supabase
+      .from('budget_envelopes')
+      .update({ closed, closed_at: closed ? new Date().toISOString() : null })
+      .eq('id', envelopeId)
+      .eq('group_id', groupId)
+
+    if (error) throw error
+
+    revalidatePath(`/dashboard/budgets/${budgetId}`)
+    revalidatePath('/dashboard')
+    return { success: true }
+  } catch {
+    return { error: 'No se pudo actualizar el sobre.' }
+  }
+}
+
 export async function deleteEnvelope(envelopeId: string, budgetId: string) {
   try {
     const { groupId, supabase } = await getUserGroupId()
