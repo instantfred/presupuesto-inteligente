@@ -293,6 +293,31 @@ export default function DashboardPage() {
       .slice(0, 5)
   }, [transactions])
 
+  const topCategories = useMemo(() => {
+    const byCategory = transactions
+      .filter(t => t.type === 'expense')
+      .reduce((acc, t) => {
+        const name = t.categories?.name || 'Sin categoría'
+        const key = t.category_id || name
+        if (!acc[key]) {
+          acc[key] = {
+            name,
+            color: t.categories?.color || '#888888',
+            icon: t.categories?.icon || null,
+            total: 0,
+            count: 0,
+          }
+        }
+        acc[key].total += parseAmount(t.amount)
+        acc[key].count += 1
+        return acc
+      }, {} as Record<string, { name: string; color: string; icon: string | null; total: number; count: number }>)
+
+    return (Object.values(byCategory) as { name: string; color: string; icon: string | null; total: number; count: number }[])
+      .sort((a, b) => b.total - a.total)
+      .slice(0, 5)
+  }, [transactions])
+
   // Early returns — after all hooks
   if (loading) {
     return <DashboardSkeleton />
@@ -506,6 +531,41 @@ export default function DashboardPage() {
             </Card>
           )}
 
+          {/* Top categories */}
+          {topCategories.length > 0 && (
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-lg">Categorías de mayor gasto</CardTitle>
+                <CardDescription>Top 5 del período actual</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-2">
+                  {topCategories.map((c, i) => {
+                    const percentage = totalExpense > 0 ? (c.total / totalExpense) * 100 : 0
+                    return (
+                      <div key={`${c.name}-${i}`} className="flex items-center gap-3 py-1.5">
+                        <span className="text-xs font-bold text-muted-foreground w-5 text-right">{i + 1}</span>
+                        <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: c.color }} />
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium truncate">
+                            {c.icon && <span className="mr-1">{c.icon}</span>}
+                            {c.name}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {c.count} {c.count === 1 ? 'movimiento' : 'movimientos'} · {percentage.toFixed(0)}% del gasto
+                          </p>
+                        </div>
+                        <span className="text-sm font-semibold tabular-nums text-right">
+                          {formatCurrency(c.total, currency, decimals)}
+                        </span>
+                      </div>
+                    )
+                  })}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
           {/* Envelopes Section — collapsible */}
           <div className="space-y-3">
             <button
@@ -579,10 +639,13 @@ export default function DashboardPage() {
                         const available = assigned - spent
                         const percentage = assigned > 0 ? Math.min((spent / assigned) * 100, 100) : 0
                         const isEditing = editingAmounts[sub.id] !== undefined
-                        const isOver = available < 0
+                        // Tolerancia para redondeo de decimales
+                        const isMet = assigned > 0 && Math.abs(available) < 0.005
+                        const isOver = available < -0.005
 
                         let barColor = 'bg-green-500'
-                        if (percentage >= 100) barColor = 'bg-red-500'
+                        if (isOver) barColor = 'bg-red-500'
+                        else if (isMet) barColor = 'bg-blue-500'
                         else if (percentage >= 80) barColor = 'bg-amber-500'
 
                         return (
@@ -594,11 +657,30 @@ export default function DashboardPage() {
                               </div>
                               <div className="flex items-center gap-2">
                                 {envelope ? (
-                                  <>
-                                    <span className={`text-sm font-semibold ${isOver ? 'text-red-600' : 'text-foreground'}`}>
+                                  isMet ? (
+                                    <span className="flex items-center gap-1 text-sm font-semibold text-blue-600">
+                                      <CheckCircle2 className="w-4 h-4" />
+                                      Meta cumplida
+                                    </span>
+                                  ) : isOver ? (
+                                    <span className="flex items-center gap-1 text-sm font-semibold text-red-600">
+                                      <AlertTriangle className="w-4 h-4 animate-pulse" />
                                       {formatCurrency(available, currency, decimals)}
                                     </span>
-                                    <span className="text-xs text-muted-foreground">disponible</span>
+                                  ) : (
+                                    <>
+                                      <span className="text-sm font-semibold text-foreground">
+                                        {formatCurrency(available, currency, decimals)}
+                                      </span>
+                                      <span className="text-xs text-muted-foreground">disponible</span>
+                                    </>
+                                  )
+                                ) : spent > 0 ? (
+                                  <>
+                                    <span className="text-sm font-semibold text-amber-600">
+                                      {formatCurrency(spent, currency, decimals)}
+                                    </span>
+                                    <span className="text-xs text-muted-foreground">gastado</span>
                                   </>
                                 ) : (
                                   <span className="text-xs text-muted-foreground">Sin sobre</span>
@@ -608,9 +690,9 @@ export default function DashboardPage() {
 
                             {envelope && assigned > 0 && (
                               <div className="space-y-1">
-                                <div className="h-1.5 bg-zinc-100 dark:bg-zinc-800 rounded-full overflow-hidden">
+                                <div className={`h-1.5 bg-zinc-100 dark:bg-zinc-800 rounded-full overflow-hidden ${isMet ? 'ring-2 ring-blue-500/30' : ''} ${isOver ? 'ring-2 ring-red-500/30' : ''}`}>
                                   <div
-                                    className={`h-full rounded-full transition-all ${barColor}`}
+                                    className={`h-full rounded-full transition-all ${barColor} ${(isMet || isOver) ? 'animate-pulse' : ''}`}
                                     style={{ width: `${Math.min(percentage, 100)}%` }}
                                   />
                                 </div>
@@ -618,6 +700,12 @@ export default function DashboardPage() {
                                   <span>Gastado: {formatCurrency(spent, currency, decimals)}</span>
                                   <span>Asignado: {formatCurrency(assigned, currency, decimals)}</span>
                                 </div>
+                                {isOver && (
+                                  <p className="flex items-center gap-1 text-xs font-medium text-red-600">
+                                    <AlertTriangle className="w-3 h-3" />
+                                    Sobregiro de {formatCurrency(Math.abs(available), currency, decimals)}
+                                  </p>
+                                )}
                               </div>
                             )}
 
@@ -678,6 +766,16 @@ export default function DashboardPage() {
                                   >
                                     {envelope ? 'Editar' : 'Asignar'}
                                   </Button>
+                                  {!envelope && spent > 0 && (
+                                    <Button
+                                      size="sm"
+                                      variant="ghost"
+                                      className="h-7 text-xs"
+                                      onClick={() => { setEditingAmounts(prev => ({ ...prev, [sub.id]: String(spent) })); setEditingNotes(prev => ({ ...prev, [sub.id]: '' })) }}
+                                    >
+                                      Asignar lo gastado
+                                    </Button>
+                                  )}
                                   {envelope && (
                                     <Button
                                       size="sm"
