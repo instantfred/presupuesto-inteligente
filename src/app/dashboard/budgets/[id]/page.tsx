@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { upsertEnvelope, deleteEnvelope, setEnvelopeClosed } from '@/app/actions/envelopes'
 import { formatCurrency, parseAmount } from '@/utils/currency'
-import { ArrowLeft, Calendar, Trash2, AlertTriangle, CheckCircle2, Wallet, Lock, Unlock } from 'lucide-react'
+import { ArrowLeft, Calendar, Trash2, AlertTriangle, CheckCircle2, Wallet, Lock, Unlock, FileText } from 'lucide-react'
 import { useConfirm } from '@/components/confirm-dialog'
 import { PageSkeleton } from '@/components/skeletons'
 
@@ -218,9 +218,16 @@ export default function BudgetDetailPage() {
             {budget.start_date} a {budget.end_date}
           </p>
         </div>
-        <span className="text-xs uppercase bg-black text-white px-2 py-1 rounded self-start">
-          {budget.frequency === 'monthly' ? 'Mensual' : 'Quincenal'}
-        </span>
+        <div className="flex items-center gap-2 self-start">
+          <Link href={`/dashboard/budgets/${budgetId}/report`}>
+            <Button variant="outline" size="sm">
+              <FileText className="w-4 h-4 mr-1" /> Ver reporte
+            </Button>
+          </Link>
+          <span className="text-xs uppercase bg-black text-white px-2 py-1 rounded">
+            {budget.frequency === 'monthly' ? 'Mensual' : 'Quincenal'}
+          </span>
+        </div>
       </div>
 
       {/* Summary bar */}

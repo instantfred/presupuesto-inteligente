@@ -77,6 +77,28 @@ export async function setEnvelopeClosed(envelopeId: string, budgetId: string, cl
   }
 }
 
+export async function closeAllEnvelopes(budgetId: string) {
+  try {
+    const { groupId, supabase } = await getUserGroupId()
+
+    const { error } = await supabase
+      .from('budget_envelopes')
+      .update({ closed: true, closed_at: new Date().toISOString() })
+      .eq('budget_id', budgetId)
+      .eq('group_id', groupId)
+      .eq('closed', false)
+
+    if (error) throw error
+
+    revalidatePath(`/dashboard/budgets/${budgetId}`)
+    revalidatePath(`/dashboard/budgets/${budgetId}/report`)
+    revalidatePath('/dashboard')
+    return { success: true }
+  } catch {
+    return { error: 'No se pudieron cerrar los sobres.' }
+  }
+}
+
 export async function deleteEnvelope(envelopeId: string, budgetId: string) {
   try {
     const { groupId, supabase } = await getUserGroupId()

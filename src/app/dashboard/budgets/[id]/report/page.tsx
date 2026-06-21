@@ -1,0 +1,421 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+import { useParams } from 'next/navigation'
+import Link from 'next/link'
+import { createClient } from '@/utils/supabase/client'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { closeAllEnvelopes } from '@/app/actions/envelopes'
+import { formatCurrency, parseAmount } from '@/utils/currency'
+import { ArrowLeft, Calendar, CheckCircle2, AlertTriangle, Lock, Printer, Target, PiggyBank, TrendingDown } from 'lucide-react'
+import { useConfirm } from '@/components/confirm-dialog'
+import { useToast } from '@/components/toast'
+import { PageSkeleton } from '@/components/skeletons'
+
+type Category = {
+  id: string
+  name: string
+  color: string
+  icon: string | null
+  type: string
+  parent_id: string | null
+}
+
+type Envelope = {
+  id: string
+  category_id: string
+  assigned_amount: number
+  notes: string | null
+  closed?: boolean
+  closed_at?: string | null
+}
+
+type Transaction = {
+  id: string
+  category_id: string
+  amount: number
+  type: string
+}
+
+export default function BudgetReportPage() {
+  const { id: budgetId } = useParams<{ id: string }>()
+  const [loading, setLoading] = useState(true)
+  const [budget, setBudget] = useState<any>(null)
+  const [categories, setCategories] = useState<Category[]>([])
+  const [envelopes, setEnvelopes] = useState<Envelope[]>([])
+  const [transactions, setTransactions] = useState<Transaction[]>([])
+  const [currency, setCurrency] = useState('USD')
+  const [decimals, setDecimals] = useState(2)
+  const [totalIncome, setTotalIncome] = useState(0)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [closing, setClosing] = useState(false)
+  const confirm = useConfirm()
+  const { toast } = useToast()
+
+  async function loadData() {
+    try {
+      setLoadError(null)
+      const supabase = createClient()
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) return
+
+      const { data: groupId } = await supabase.rpc('ensure_user_group')
+      if (!groupId) { setLoading(false); return }
+
+      const { data: groupData } = await supabase
+        .from('family_groups')
+        .select('currency, decimals')
+        .eq('id', groupId)
+        .single()
+
+      if (groupData) {
+        setCurrency(groupData.currency || 'USD')
+        setDecimals(groupData.decimals ?? 2)
+      }
+
+      const { data: budgetData } = await supabase
+        .from('budgets')
+        .select('*')
+        .eq('id', budgetId)
+        .eq('group_id', groupId)
+        .single()
+
+      setBudget(budgetData)
+
+      const { data: cats } = await supabase
+        .from('categories')
+        .select('*')
+        .eq('group_id', groupId)
+        .eq('type', 'expense')
+        .order('name')
+
+      setCategories(cats || [])
+
+      const { data: envs } = await supabase
+        .from('budget_envelopes')
+        .select('*')
+        .eq('budget_id', budgetId)
+
+      setEnvelopes(envs || [])
+
+      const { data: txs } = await supabase
+        .from('transactions')
+        .select('id, category_id, amount, type')
+        .eq('budget_id', budgetId)
+
+      setTransactions(txs || [])
+
+      const income = (txs || [])
+        .filter(t => t.type === 'income')
+        .reduce((sum, t) => sum + (parseAmount(t.amount)), 0)
+      setTotalIncome(income)
+    } catch {
+      setLoadError('Error al cargar el reporte.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => { loadData() }, [budgetId])
+
+  async function handleCloseAll() {
+    const ok = await confirm({
+      title: 'Cerrar todos los sobres',
+      description: 'Se marcarán como terminados todos los sobres abiertos y se fijará su veredicto de meta. Podrás reabrirlos individualmente después.',
+      confirmLabel: 'Cerrar sobres',
+    })
+    if (!ok) return
+    setClosing(true)
+    const result = await closeAllEnvelopes(budgetId)
+    if (result.error) toast(result.error, 'error')
+    else { toast('Sobres cerrados'); await loadData() }
+    setClosing(false)
+  }
+
+  if (loading) {
+    return <PageSkeleton />
+  }
+
+  if (loadError) {
+    return (
+      <div className="flex flex-col items-center justify-center py-20 px-4 text-center">
+        <p className="text-sm text-muted-foreground mb-4">{loadError}</p>
+        <button onClick={() => { setLoading(true); loadData() }} className="text-sm font-medium underline underline-offset-4 hover:text-foreground transition-colors">
+          Intentar de nuevo
+        </button>
+      </div>
+    )
+  }
+
+  if (!budget) {
+    return (
+      <div className="space-y-4">
+        <Link href="/dashboard/budgets" className="text-sm text-zinc-500 hover:text-black flex items-center gap-1">
+          <ArrowLeft className="w-4 h-4" /> Volver a presupuestos
+        </Link>
+        <p className="text-center text-zinc-500 py-8">Presupuesto no encontrado.</p>
+      </div>
+    )
+  }
+
+  // ---- Cálculos del reporte ----
+  const subcategories = categories.filter(c => c.parent_id !== null)
+  const parentCategories = categories.filter(c => c.parent_id === null)
+  const envelopeMap = new Map(envelopes.map(e => [e.category_id, e]))
+
+  function getSpent(categoryId: string) {
+    return transactions
+      .filter(t => t.type === 'expense' && t.category_id === categoryId)
+      .reduce((sum, t) => sum + (parseAmount(t.amount)), 0)
+  }
+
+  const totalExpense = transactions
+    .filter(t => t.type === 'expense')
+    .reduce((sum, t) => sum + parseAmount(t.amount), 0)
+  const balance = totalIncome - totalExpense
+
+  const totalAssigned = envelopes.reduce((sum, e) => sum + parseAmount(e.assigned_amount), 0)
+
+  // Sobres con meta (monto asignado > 0)
+  const goalEnvelopes = envelopes
+    .map(e => {
+      const assigned = parseAmount(e.assigned_amount)
+      const spent = getSpent(e.category_id)
+      return { env: e, assigned, spent, available: assigned - spent }
+    })
+    .filter(g => g.assigned > 0)
+
+  const metCount = goalEnvelopes.filter(g => g.available >= -0.005).length
+  const goalCount = goalEnvelopes.length
+  const overCount = goalCount - metCount
+  const compliance = goalCount > 0 ? Math.round((metCount / goalCount) * 100) : 0
+  const openCount = goalEnvelopes.filter(g => !g.env.closed).length
+
+  const totalSaved = goalEnvelopes.reduce((sum, g) => sum + Math.max(0, g.available), 0)
+  const totalOverspent = goalEnvelopes.reduce((sum, g) => sum + Math.max(0, -g.available), 0)
+
+  // Gasto en categorías sin sobre asignado
+  const unbudgetedSpent = subcategories
+    .filter(sub => !envelopeMap.get(sub.id) || parseAmount(envelopeMap.get(sub.id)!.assigned_amount) === 0)
+    .reduce((sum, sub) => sum + getSpent(sub.id), 0)
+
+  // Top categorías de gasto
+  const topCategories = (() => {
+    const byCat: Record<string, { name: string; color: string; icon: string | null; total: number }> = {}
+    transactions.filter(t => t.type === 'expense').forEach(t => {
+      const cat = categories.find(c => c.id === t.category_id)
+      const name = cat?.name || 'Sin categoría'
+      const key = t.category_id || name
+      if (!byCat[key]) byCat[key] = { name, color: cat?.color || '#888888', icon: cat?.icon || null, total: 0 }
+      byCat[key].total += parseAmount(t.amount)
+    })
+    return Object.values(byCat).sort((a, b) => b.total - a.total).slice(0, 5)
+  })()
+
+  return (
+    <div className="space-y-6 print:space-y-4">
+      <div className="flex items-center justify-between gap-2 print:hidden">
+        <Link href={`/dashboard/budgets/${budgetId}`} className="text-sm text-zinc-500 hover:text-black flex items-center gap-1">
+          <ArrowLeft className="w-4 h-4" /> Volver al presupuesto
+        </Link>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={() => window.print()}>
+            <Printer className="w-4 h-4 mr-1" /> Imprimir
+          </Button>
+          {openCount > 0 && (
+            <Button size="sm" onClick={handleCloseAll} disabled={closing}>
+              <Lock className="w-4 h-4 mr-1" /> {closing ? 'Cerrando...' : `Cerrar ${openCount} sobre${openCount === 1 ? '' : 's'}`}
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* Header */}
+      <div>
+        <p className="text-xs uppercase tracking-widest text-muted-foreground font-medium">Reporte de fin de período</p>
+        <h1 className="text-3xl font-bold">{budget.name}</h1>
+        <p className="text-sm text-zinc-500 flex items-center gap-1 mt-1">
+          <Calendar className="w-3.5 h-3.5" />
+          {budget.start_date} a {budget.end_date}
+          <span className="ml-2 text-xs uppercase bg-zinc-900 text-white px-2 py-0.5 rounded">
+            {budget.frequency === 'monthly' ? 'Mensual' : 'Quincenal'}
+          </span>
+        </p>
+      </div>
+
+      {/* KPIs */}
+      <div className="grid grid-cols-3 gap-4">
+        <Card>
+          <CardContent className="p-4 text-center">
+            <p className="text-xs text-zinc-500 font-medium">Ingresos</p>
+            <p className="text-lg font-bold text-green-600 tabular-nums">{formatCurrency(totalIncome, currency, decimals)}</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4 text-center">
+            <p className="text-xs text-zinc-500 font-medium">Gastos</p>
+            <p className="text-lg font-bold text-red-600 tabular-nums">{formatCurrency(totalExpense, currency, decimals)}</p>
+          </CardContent>
+        </Card>
+        <Card className={balance < 0 ? 'border-red-300 bg-red-50' : 'border-green-300 bg-green-50'}>
+          <CardContent className="p-4 text-center">
+            <p className="text-xs text-zinc-500 font-medium">Balance</p>
+            <p className={`text-lg font-bold tabular-nums ${balance < 0 ? 'text-red-600' : 'text-green-600'}`}>
+              {formatCurrency(balance, currency, decimals)}
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Cumplimiento de metas */}
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle className="text-base flex items-center gap-2">
+            <Target className="w-4 h-4" /> Cumplimiento de metas
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {goalCount === 0 ? (
+            <p className="text-sm text-muted-foreground">No hay sobres con monto asignado en este período.</p>
+          ) : (
+            <>
+              <div className="flex items-end justify-between">
+                <div>
+                  <p className="text-3xl font-bold tabular-nums">{metCount}<span className="text-lg text-muted-foreground font-medium"> / {goalCount}</span></p>
+                  <p className="text-xs text-muted-foreground">metas cumplidas ({compliance}%)</p>
+                </div>
+                {openCount > 0 && (
+                  <span className="text-xs text-amber-600 flex items-center gap-1">
+                    <AlertTriangle className="w-3 h-3" /> {openCount} sin cerrar (provisional)
+                  </span>
+                )}
+              </div>
+              <div className="h-2 bg-zinc-100 rounded-full overflow-hidden">
+                <div className="h-full rounded-full bg-blue-500 transition-all" style={{ width: `${compliance}%` }} />
+              </div>
+              <div className="grid grid-cols-2 gap-4 pt-2">
+                <div className="flex items-center gap-2">
+                  <div className="h-9 w-9 rounded-lg bg-green-100 flex items-center justify-center flex-shrink-0">
+                    <PiggyBank className="w-4 h-4 text-green-600" />
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground">Ahorro en sobres</p>
+                    <p className="text-sm font-bold text-green-600 tabular-nums">{formatCurrency(totalSaved, currency, decimals)}</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <div className="h-9 w-9 rounded-lg bg-red-100 flex items-center justify-center flex-shrink-0">
+                    <TrendingDown className="w-4 h-4 text-red-600" />
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground">Sobregiro en sobres</p>
+                    <p className="text-sm font-bold text-red-600 tabular-nums">{formatCurrency(totalOverspent, currency, decimals)}</p>
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Desglose por sobre */}
+      {goalCount > 0 && parentCategories.map(parent => {
+        const children = subcategories.filter(c => c.parent_id === parent.id)
+        const rows = children
+          .map(sub => {
+            const env = envelopeMap.get(sub.id)
+            const assigned = env ? parseAmount(env.assigned_amount) : 0
+            const spent = getSpent(sub.id)
+            return { sub, env, assigned, spent, available: assigned - spent }
+          })
+          .filter(r => r.assigned > 0)
+        if (rows.length === 0) return null
+
+        return (
+          <Card key={parent.id} className="break-inside-avoid">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base flex items-center gap-2">
+                <div className="w-3 h-3 rounded-full" style={{ backgroundColor: parent.color }} />
+                {parent.icon && <span>{parent.icon}</span>}
+                {parent.name}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="p-0">
+              <div className="divide-y">
+                {rows.map(({ sub, env, assigned, spent, available }) => {
+                  const met = available >= -0.005
+                  return (
+                    <div key={sub.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
+                      <div className="flex items-center gap-2 min-w-0">
+                        {sub.icon && <span className="text-sm">{sub.icon}</span>}
+                        <span className="text-sm font-medium truncate">{sub.name}</span>
+                        {env?.closed && <Lock className="w-3 h-3 text-zinc-400 flex-shrink-0" />}
+                      </div>
+                      <div className="flex items-center gap-4 flex-shrink-0">
+                        <span className="text-xs text-muted-foreground tabular-nums hidden sm:inline">
+                          {formatCurrency(spent, currency, decimals)} / {formatCurrency(assigned, currency, decimals)}
+                        </span>
+                        {met ? (
+                          <span className="flex items-center gap-1 text-xs font-semibold text-blue-600 w-28 justify-end">
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            {available > 0.005 ? `+${formatCurrency(available, currency, decimals)}` : 'Cumplida'}
+                          </span>
+                        ) : (
+                          <span className="flex items-center gap-1 text-xs font-semibold text-red-600 w-28 justify-end">
+                            <AlertTriangle className="w-3.5 h-3.5" />
+                            {formatCurrency(available, currency, decimals)}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            </CardContent>
+          </Card>
+        )
+      })}
+
+      {/* Gasto sin presupuesto */}
+      {unbudgetedSpent > 0.005 && (
+        <Card className="border-amber-200 bg-amber-50/50 break-inside-avoid">
+          <CardContent className="p-4 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-amber-500" />
+              <span className="text-sm text-amber-800">Gasto en categorías sin sobre asignado</span>
+            </div>
+            <span className="text-sm font-bold text-amber-700 tabular-nums">{formatCurrency(unbudgetedSpent, currency, decimals)}</span>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Top categorías */}
+      {topCategories.length > 0 && (
+        <Card className="break-inside-avoid">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base">Categorías de mayor gasto</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-2">
+              {topCategories.map((c, i) => {
+                const pct = totalExpense > 0 ? (c.total / totalExpense) * 100 : 0
+                return (
+                  <div key={`${c.name}-${i}`} className="flex items-center gap-3 py-1">
+                    <span className="text-xs font-bold text-muted-foreground w-5 text-right">{i + 1}</span>
+                    <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: c.color }} />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium truncate">{c.icon && <span className="mr-1">{c.icon}</span>}{c.name}</p>
+                      <p className="text-xs text-muted-foreground">{pct.toFixed(0)}% del gasto</p>
+                    </div>
+                    <span className="text-sm font-semibold tabular-nums">{formatCurrency(c.total, currency, decimals)}</span>
+                  </div>
+                )
+              })}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  )
+}

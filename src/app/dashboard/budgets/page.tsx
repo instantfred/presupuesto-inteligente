@@ -18,6 +18,7 @@ import {
   Trash2,
   ChevronDown,
   Copy,
+  FileText,
 } from 'lucide-react'
 import Link from 'next/link'
 import { BudgetsSkeleton } from '@/components/skeletons'
@@ -179,6 +180,13 @@ export default function BudgetsPage() {
               </>
             ) : (
               <>
+                <Link
+                  href={`/dashboard/budgets/${budget.id}/report`}
+                  className="p-1.5 rounded-lg text-muted-foreground/40 hover:text-foreground hover:bg-secondary transition-colors md:opacity-0 md:group-hover:opacity-100"
+                  title="Ver reporte"
+                >
+                  <FileText className="h-4 w-4" />
+                </Link>
                 <button
                   onClick={() => setCloningFrom(budget)}
                   disabled={isLoading}
