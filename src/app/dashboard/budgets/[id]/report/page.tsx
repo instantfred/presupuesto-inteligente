@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { closeAllEnvelopes } from '@/app/actions/envelopes'
 import { formatCurrency, parseAmount } from '@/utils/currency'
+import { withTimeout, TimeoutError } from '@/utils/with-timeout'
 import { ArrowLeft, Calendar, CheckCircle2, AlertTriangle, Lock, Printer, Target, PiggyBank, TrendingDown } from 'lucide-react'
 import { useConfirm } from '@/components/confirm-dialog'
 import { useToast } from '@/components/toast'
@@ -56,6 +57,7 @@ export default function BudgetReportPage() {
   async function loadData() {
     try {
       setLoadError(null)
+      await withTimeout((async () => {
       const supabase = createClient()
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) return
@@ -110,8 +112,11 @@ export default function BudgetReportPage() {
         .filter(t => t.type === 'income')
         .reduce((sum, t) => sum + (parseAmount(t.amount)), 0)
       setTotalIncome(income)
-    } catch {
-      setLoadError('Error al cargar el reporte.')
+      })())
+    } catch (e) {
+      setLoadError(e instanceof TimeoutError
+        ? 'La conexión está tardando demasiado. Revisa tu internet e intenta de nuevo.'
+        : 'Error al cargar el reporte.')
     } finally {
       setLoading(false)
     }

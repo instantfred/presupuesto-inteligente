@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label'
 import { createBudget, archiveBudget, unarchiveBudget, deleteBudget, cloneBudget } from '@/app/actions/budgets'
 import { useConfirm } from '@/components/confirm-dialog'
 import { useToast } from '@/components/toast'
+import { withTimeout, TimeoutError } from '@/utils/with-timeout'
 import {
   Calendar,
   CheckCircle,
@@ -40,6 +41,7 @@ export default function BudgetsPage() {
   async function loadBudgets() {
     try {
       setLoadError(null)
+      await withTimeout((async () => {
       const supabase = createClient()
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) return
@@ -54,8 +56,11 @@ export default function BudgetsPage() {
           .order('start_date', { ascending: false })
         setBudgets(data || [])
       }
-    } catch {
-      setLoadError('Error al cargar los presupuestos.')
+      })())
+    } catch (e) {
+      setLoadError(e instanceof TimeoutError
+        ? 'La conexión está tardando demasiado. Revisa tu internet e intenta de nuevo.'
+        : 'Error al cargar los presupuestos.')
     } finally {
       setLoading(false)
     }

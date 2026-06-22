@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { upsertEnvelope, deleteEnvelope, setEnvelopeClosed } from '@/app/actions/envelopes'
 import { formatCurrency, parseAmount } from '@/utils/currency'
+import { withTimeout, TimeoutError } from '@/utils/with-timeout'
 import { ArrowLeft, Calendar, Trash2, AlertTriangle, CheckCircle2, Wallet, Lock, Unlock, FileText } from 'lucide-react'
 import { useConfirm } from '@/components/confirm-dialog'
 import { PageSkeleton } from '@/components/skeletons'
@@ -57,6 +58,7 @@ export default function BudgetDetailPage() {
   async function loadData() {
     try {
       setLoadError(null)
+      await withTimeout((async () => {
       const supabase = createClient()
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) return
@@ -111,8 +113,11 @@ export default function BudgetDetailPage() {
       .filter(t => t.type === 'income')
       .reduce((sum, t) => sum + (parseAmount(t.amount)), 0)
     setTotalIncome(income)
-    } catch {
-      setLoadError('Error al cargar el presupuesto.')
+      })())
+    } catch (e) {
+      setLoadError(e instanceof TimeoutError
+        ? 'La conexión está tardando demasiado. Revisa tu internet e intenta de nuevo.'
+        : 'Error al cargar el presupuesto.')
     } finally {
       setLoading(false)
     }

@@ -10,6 +10,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid, Legend } from 'recharts'
 import { formatCurrency, parseAmount } from '@/utils/currency'
 import { requireAuth } from '@/utils/auth-guard'
+import { withTimeout, TimeoutError } from '@/utils/with-timeout'
 import { upsertEnvelope, deleteEnvelope, setEnvelopeClosed } from '@/app/actions/envelopes'
 import { useConfirm } from '@/components/confirm-dialog'
 import { DashboardSkeleton } from '@/components/skeletons'
@@ -53,6 +54,7 @@ export default function DashboardPage() {
   async function loadData(budgetId?: string) {
     try {
       setLoadError(null)
+      await withTimeout((async () => {
       const user = await requireAuth()
       if (!user) return
       const supabase = createClient()
@@ -164,8 +166,11 @@ export default function DashboardPage() {
       } else {
         setMonthlyData([])
       }
-    } catch {
-      setLoadError('Error de conexión. Verifica tu internet e intenta de nuevo.')
+      })())
+    } catch (e) {
+      setLoadError(e instanceof TimeoutError
+        ? 'La conexión está tardando demasiado. Revisa tu internet e intenta de nuevo.'
+        : 'Error de conexión. Verifica tu internet e intenta de nuevo.')
     } finally {
       setLoading(false)
     }
