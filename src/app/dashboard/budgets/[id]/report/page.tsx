@@ -9,7 +9,8 @@ import { Button } from '@/components/ui/button'
 import { closeAllEnvelopes } from '@/app/actions/envelopes'
 import { formatCurrency, parseAmount } from '@/utils/currency'
 import { withTimeout, TimeoutError } from '@/utils/with-timeout'
-import { ArrowLeft, Calendar, CheckCircle2, AlertTriangle, Lock, Printer, Target, PiggyBank, TrendingDown } from 'lucide-react'
+import { computePeriodStats } from '@/utils/budget-report'
+import { ArrowLeft, Calendar, CheckCircle2, AlertTriangle, Lock, Printer, Target, PiggyBank, TrendingDown, ArrowUpRight, ArrowDownRight, Minus } from 'lucide-react'
 import { useConfirm } from '@/components/confirm-dialog'
 import { useToast } from '@/components/toast'
 import { PageSkeleton } from '@/components/skeletons'
@@ -39,6 +40,25 @@ type Transaction = {
   type: string
 }
 
+function DeltaBadge({ current, previous, higherIsBetter, format }: {
+  current: number
+  previous: number
+  higherIsBetter: boolean
+  format: (n: number) => string
+}) {
+  const diff = current - previous
+  const isFlat = Math.abs(diff) < 0.005
+  const good = higherIsBetter ? diff > 0 : diff < 0
+  const color = isFlat ? 'text-muted-foreground' : good ? 'text-green-600' : 'text-red-600'
+  const Icon = isFlat ? Minus : diff > 0 ? ArrowUpRight : ArrowDownRight
+  return (
+    <span className={`flex items-center gap-0.5 text-xs font-medium ${color}`}>
+      <Icon className="w-3 h-3" />
+      {isFlat ? 'Sin cambio' : format(Math.abs(diff))}
+    </span>
+  )
+}
+
 export default function BudgetReportPage() {
   const { id: budgetId } = useParams<{ id: string }>()
   const [loading, setLoading] = useState(true)
@@ -49,6 +69,7 @@ export default function BudgetReportPage() {
   const [currency, setCurrency] = useState('USD')
   const [decimals, setDecimals] = useState(2)
   const [totalIncome, setTotalIncome] = useState(0)
+  const [prevPeriod, setPrevPeriod] = useState<{ budget: any; transactions: Transaction[]; envelopes: Envelope[] } | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [closing, setClosing] = useState(false)
   const confirm = useConfirm()
@@ -112,6 +133,28 @@ export default function BudgetReportPage() {
         .filter(t => t.type === 'income')
         .reduce((sum, t) => sum + (parseAmount(t.amount)), 0)
       setTotalIncome(income)
+
+      // Período anterior (el presupuesto cuyo inicio precede al actual)
+      if (budgetData) {
+        const { data: prevBudget } = await supabase
+          .from('budgets')
+          .select('id, name, start_date, end_date')
+          .eq('group_id', groupId)
+          .lt('start_date', budgetData.start_date)
+          .order('start_date', { ascending: false })
+          .limit(1)
+          .maybeSingle()
+
+        if (prevBudget) {
+          const [prevTxs, prevEnvs] = await Promise.all([
+            supabase.from('transactions').select('id, category_id, amount, type').eq('budget_id', prevBudget.id),
+            supabase.from('budget_envelopes').select('*').eq('budget_id', prevBudget.id),
+          ])
+          setPrevPeriod({ budget: prevBudget, transactions: prevTxs.data || [], envelopes: prevEnvs.data || [] })
+        } else {
+          setPrevPeriod(null)
+        }
+      }
       })())
     } catch (e) {
       setLoadError(e instanceof TimeoutError
@@ -168,6 +211,10 @@ export default function BudgetReportPage() {
   const subcategories = categories.filter(c => c.parent_id !== null)
   const parentCategories = categories.filter(c => c.parent_id === null)
   const envelopeMap = new Map(envelopes.map(e => [e.category_id, e]))
+
+  // Comparación con el período anterior
+  const curStats = computePeriodStats(transactions, envelopes)
+  const prevStats = prevPeriod ? computePeriodStats(prevPeriod.transactions, prevPeriod.envelopes) : null
 
   function getSpent(categoryId: string) {
     return transactions
@@ -323,6 +370,44 @@ export default function BudgetReportPage() {
           )}
         </CardContent>
       </Card>
+
+      {/* Comparación con el período anterior */}
+      {prevStats && (
+        <Card className="break-inside-avoid">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base flex items-center gap-2">
+              <ArrowUpRight className="w-4 h-4" /> Comparación con el período anterior
+            </CardTitle>
+            <p className="text-xs text-muted-foreground">
+              vs. {prevPeriod!.budget.name} · {prevPeriod!.budget.start_date} a {prevPeriod!.budget.end_date}
+            </p>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+              <div>
+                <p className="text-xs text-muted-foreground">Gastos</p>
+                <p className="text-lg font-bold tabular-nums">{formatCurrency(curStats.totalExpense, currency, decimals)}</p>
+                <DeltaBadge current={curStats.totalExpense} previous={prevStats.totalExpense} higherIsBetter={false} format={n => formatCurrency(n, currency, decimals)} />
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Cumplimiento</p>
+                <p className="text-lg font-bold tabular-nums">{curStats.compliance}%</p>
+                <DeltaBadge current={curStats.compliance} previous={prevStats.compliance} higherIsBetter={true} format={n => `${n.toFixed(0)} pts`} />
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Ahorro en sobres</p>
+                <p className="text-lg font-bold tabular-nums">{formatCurrency(curStats.totalSaved, currency, decimals)}</p>
+                <DeltaBadge current={curStats.totalSaved} previous={prevStats.totalSaved} higherIsBetter={true} format={n => formatCurrency(n, currency, decimals)} />
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Sobregiro en sobres</p>
+                <p className="text-lg font-bold tabular-nums">{formatCurrency(curStats.totalOverspent, currency, decimals)}</p>
+                <DeltaBadge current={curStats.totalOverspent} previous={prevStats.totalOverspent} higherIsBetter={false} format={n => formatCurrency(n, currency, decimals)} />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Desglose por sobre */}
       {goalCount > 0 && parentCategories.map(parent => {
