@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { createBudget, archiveBudget, unarchiveBudget, deleteBudget, cloneBudget } from '@/app/actions/budgets'
+import { createBudget, updateBudget, archiveBudget, unarchiveBudget, deleteBudget, cloneBudget } from '@/app/actions/budgets'
 import { useConfirm } from '@/components/confirm-dialog'
 import { useToast } from '@/components/toast'
 import { withTimeout, TimeoutError } from '@/utils/with-timeout'
@@ -20,6 +20,7 @@ import {
   ChevronDown,
   Copy,
   FileText,
+  Pencil,
 } from 'lucide-react'
 import Link from 'next/link'
 import { BudgetsSkeleton } from '@/components/skeletons'
@@ -37,6 +38,8 @@ export default function BudgetsPage() {
   const [clientError, setClientError] = useState<string | null>(null)
   const [cloningFrom, setCloningFrom] = useState<any>(null)
   const [cloneLoading, setCloneLoading] = useState(false)
+  const [editingBudget, setEditingBudget] = useState<any>(null)
+  const [editLoading, setEditLoading] = useState(false)
 
   async function loadBudgets() {
     try {
@@ -124,6 +127,28 @@ export default function BudgetsPage() {
     setActionLoading(null)
   }
 
+  async function handleUpdate(formData: FormData) {
+    if (!editingBudget) return
+    const name = formData.get('editName') as string
+    const frequency = formData.get('editFrequency') as string
+    const start = formData.get('editStart') as string
+    const end = formData.get('editEnd') as string
+    if (start && end && end < start) {
+      toast('La fecha fin no puede ser anterior a la fecha inicio.', 'error')
+      return
+    }
+    setEditLoading(true)
+    const result = await updateBudget(editingBudget.id, name, frequency, start, end)
+    if (result.error) {
+      toast(result.error, 'error')
+    } else {
+      toast('Presupuesto actualizado')
+      setEditingBudget(null)
+      await loadBudgets()
+    }
+    setEditLoading(false)
+  }
+
   async function handleClone(formData: FormData) {
     if (!cloningFrom) return
     setCloneLoading(true)
@@ -192,6 +217,14 @@ export default function BudgetsPage() {
                 >
                   <FileText className="h-4 w-4" />
                 </Link>
+                <button
+                  onClick={() => setEditingBudget(budget)}
+                  disabled={isLoading}
+                  className="p-1.5 rounded-lg text-muted-foreground/40 hover:text-foreground hover:bg-secondary transition-colors md:opacity-0 md:group-hover:opacity-100"
+                  title="Editar"
+                >
+                  <Pencil className="h-4 w-4" />
+                </button>
                 <button
                   onClick={() => setCloningFrom(budget)}
                   disabled={isLoading}
@@ -343,6 +376,56 @@ export default function BudgetsPage() {
           )}
         </div>
       </div>
+
+      {/* Edit modal */}
+      {editingBudget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onClick={() => setEditingBudget(null)}>
+          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
+          <Card className="relative z-10 w-full max-w-sm" onClick={e => e.stopPropagation()}>
+            <CardHeader>
+              <CardTitle className="text-base flex items-center gap-2">
+                <Pencil className="w-4 h-4" /> Editar presupuesto
+              </CardTitle>
+              <CardDescription>
+                Cambia el nombre, las fechas o la frecuencia. Los sobres y transacciones no se modifican.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form action={handleUpdate} className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="editName">Nombre</Label>
+                  <Input id="editName" name="editName" required defaultValue={editingBudget.name} placeholder="Ej: Junio 2026" />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-2">
+                    <Label htmlFor="editStart">Inicio</Label>
+                    <Input id="editStart" name="editStart" type="date" required defaultValue={editingBudget.start_date} />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="editEnd">Fin</Label>
+                    <Input id="editEnd" name="editEnd" type="date" required defaultValue={editingBudget.end_date} />
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="editFrequency">Frecuencia</Label>
+                  <select id="editFrequency" name="editFrequency" required defaultValue={editingBudget.frequency} className="w-full h-9 rounded-md border border-input bg-transparent px-3 text-sm focus:border-ring focus:ring-3 focus:ring-ring/50 focus:outline-none">
+                    <option value="monthly">Mensual</option>
+                    <option value="bi-weekly">Quincenal (Días 1 y 15)</option>
+                  </select>
+                </div>
+                <div className="flex gap-2">
+                  <Button type="submit" className="flex-1" disabled={editLoading}>
+                    {editLoading ? 'Guardando...' : 'Guardar cambios'}
+                  </Button>
+                  <Button type="button" variant="outline" onClick={() => setEditingBudget(null)}>
+                    Cancelar
+                  </Button>
+                </div>
+              </form>
+            </CardContent>
+          </Card>
+        </div>
+      )}
 
       {/* Clone modal */}
       {cloningFrom && (

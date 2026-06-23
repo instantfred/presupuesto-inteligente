@@ -50,6 +50,35 @@ export async function createBudget(prevState: any, formData: FormData) {
   }
 }
 
+export async function updateBudget(budgetId: string, name: string, frequency: string, startDate: string, endDate: string) {
+  if (!budgetId || !name || !frequency || !startDate || !endDate) {
+    return { error: 'Todos los campos son requeridos.' }
+  }
+
+  if (endDate < startDate) {
+    return { error: 'La fecha de fin no puede ser anterior a la de inicio.' }
+  }
+
+  try {
+    const { groupId, supabase } = await getUserGroupId()
+
+    const { error } = await supabase
+      .from('budgets')
+      .update({ name, frequency, start_date: startDate, end_date: endDate })
+      .eq('id', budgetId)
+      .eq('group_id', groupId)
+
+    if (error) return { error: `Error de base de datos: ${error.message}` }
+
+    revalidatePath('/dashboard/budgets')
+    revalidatePath(`/dashboard/budgets/${budgetId}`)
+    revalidatePath('/dashboard')
+    return { success: true }
+  } catch (error: any) {
+    return { error: error.message }
+  }
+}
+
 export async function archiveBudget(budgetId: string) {
   try {
     const { groupId, supabase } = await getUserGroupId()
