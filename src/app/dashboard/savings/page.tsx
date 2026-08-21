@@ -21,6 +21,7 @@ import { SavingsGoalForm } from './components/savings-goal-form'
 import { SavingsProjection } from './components/savings-projection'
 import { ActiveGoalCard } from './components/active-goal-card'
 import { FinishedGoalCard } from './components/finished-goal-card'
+import { daysFromToday } from '@/utils/date'
 
 type Goal = {
   id: string
@@ -137,10 +138,8 @@ export default function SavingsPage() {
 
   useEffect(() => {
     if (mode === 1 && targetAmount > 0 && deadline) {
-      const today = new Date()
-      const targetDate = new Date(deadline)
-      if (targetDate > today) {
-        const diffDays = Math.ceil(Math.abs(targetDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24))
+      const diffDays = daysFromToday(deadline)
+      if (diffDays > 0) {
         let periods = diffDays / daysPerPeriod(frequency)
         if (periods < 1) periods = 1
         setCalculatedQuota(targetAmount / periods)

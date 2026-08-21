@@ -13,6 +13,7 @@ import {
   ChevronUp,
 } from 'lucide-react'
 import { formatCurrency, parseAmount } from '@/utils/currency'
+import { todayLocal } from '@/utils/date'
 
 type Contribution = {
   id: string
@@ -172,7 +173,7 @@ export function ActiveGoalCard({
             </div>
             <div className="space-y-1">
               <Label className="text-xs">Fecha</Label>
-              <Input type="date" name="date" defaultValue={new Date().toISOString().split('T')[0]} className="h-8" />
+              <Input type="date" name="date" required defaultValue={todayLocal()} className="h-8" />
             </div>
             <div className="flex-1 space-y-1">
               <Label className="text-xs">Nota</Label>

@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label'
 import { createTransaction } from '@/app/actions/transactions'
 import Link from 'next/link'
 import { PageSkeleton } from '@/components/skeletons'
+import { todayLocal } from '@/utils/date'
 
 export default function NewTransactionPage() {
   const [state, formAction, isPending] = useActionState(createTransaction, null)
@@ -90,7 +91,7 @@ export default function NewTransactionPage() {
     )
   }
 
-  const today = new Date().toISOString().split('T')[0]
+  const today = todayLocal()
 
   const finalCategoryId = selectedSubCategory || selectedMainCategory
 

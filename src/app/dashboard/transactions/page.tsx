@@ -12,6 +12,7 @@ import { deleteTransaction } from '@/app/actions/transactions'
 import { useConfirm } from '@/components/confirm-dialog'
 import { useToast } from '@/components/toast'
 import { TransactionsSkeleton } from '@/components/skeletons'
+import { todayLocal } from '@/utils/date'
 
 type Category = {
   id: string
@@ -90,7 +91,7 @@ export default function TransactionsPage() {
       setCategories(catsRes.data || [])
 
       // Auto-select the current period budget
-      const today = new Date().toISOString().split('T')[0]
+      const today = todayLocal()
       const currentBudget = allBudgets.find(
         (b: any) => b.start_date <= today && b.end_date >= today
       )
@@ -224,7 +225,7 @@ export default function TransactionsPage() {
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    link.download = `movimientos-${new Date().toISOString().split('T')[0]}.csv`
+    link.download = `movimientos-${todayLocal()}.csv`
     link.click()
     URL.revokeObjectURL(url)
   }

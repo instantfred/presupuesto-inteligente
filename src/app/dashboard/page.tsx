@@ -14,6 +14,7 @@ import { withTimeout, TimeoutError } from '@/utils/with-timeout'
 import { upsertEnvelope, deleteEnvelope, setEnvelopeClosed } from '@/app/actions/envelopes'
 import { useConfirm } from '@/components/confirm-dialog'
 import { DashboardSkeleton } from '@/components/skeletons'
+import { daysFromToday } from '@/utils/date'
 
 type Category = {
   id: string
@@ -245,9 +246,7 @@ export default function DashboardPage() {
     let days = 0
 
     if (activeBudget) {
-      const today = new Date()
-      const endDate = new Date(activeBudget.end_date)
-      days = Math.ceil((endDate.getTime() - today.getTime()) / (1000 * 3600 * 24))
+      days = daysFromToday(activeBudget.end_date)
       if (days < 1) days = 1
       safe = Math.max(0, balance / days)
     }

@@ -1,6 +1,7 @@
 'use server'
 
 import { createClient } from '@/utils/supabase/server'
+import { toDateString } from '@/utils/date'
 import { revalidatePath } from 'next/cache'
 
 async function getUserGroupId() {
@@ -177,7 +178,9 @@ export async function addContribution(prevState: any, formData: FormData) {
         group_id: groupId,
         goal_id: goalId,
         amount,
-        date: date || new Date().toISOString().split('T')[0],
+        // El formulario siempre manda la fecha local del dispositivo; esto es
+        // sólo una red de seguridad (usa el reloj del servidor, en UTC).
+        date: date || toDateString(new Date()),
         note: note || null,
       }
     ])

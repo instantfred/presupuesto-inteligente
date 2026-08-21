@@ -7,6 +7,8 @@ export default defineConfig({
     globals: true,
     setupFiles: ['./src/__tests__/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
+    // Zona horaria fija para que las pruebas de fecha no dependan del equipo
+    env: { TZ: 'America/Costa_Rica' },
   },
   resolve: {
     alias: {
