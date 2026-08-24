@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { pickQuickCategories, type QuickCategory } from '@/utils/quick-categories'
+import { pickQuickCategories, withSuggestedFirst, type QuickCategory } from '@/utils/quick-categories'
 
 function cat(id: string, name: string, parent_id: string | null = null): QuickCategory {
   return { id, name, color: null, type: 'expense', parent_id }
@@ -44,5 +44,22 @@ describe('pickQuickCategories', () => {
 
   it('devuelve vacío si no hay categorías de gasto', () => {
     expect(pickQuickCategories(['c1'], [])).toEqual([])
+  })
+})
+
+describe('withSuggestedFirst', () => {
+  const chips = [gas, superm]
+
+  it('pone adelante la sugerida cuando no está entre los chips', () => {
+    expect(withSuggestedFirst(chips, all, 'p2').map(c => c.id)).toEqual(['p2', 'c2', 'c1'])
+  })
+
+  it('no la duplica si ya estaba', () => {
+    expect(withSuggestedFirst(chips, all, 'c1').map(c => c.id)).toEqual(['c2', 'c1'])
+  })
+
+  it('deja los chips igual sin sugerencia o si la categoría no existe', () => {
+    expect(withSuggestedFirst(chips, all, null)).toBe(chips)
+    expect(withSuggestedFirst(chips, all, 'fantasma')).toBe(chips)
   })
 })

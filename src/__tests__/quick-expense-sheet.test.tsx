@@ -27,11 +27,19 @@ const CATEGORIES = [
   { id: 'cat-casa', name: 'Casa', color: '#0f0', icon: null, type: 'expense', parent_id: null },
 ]
 
-function mockSupabase({ budgets = BUDGETS, categories = CATEGORIES, frequent = ['cat-gas'] } = {}) {
+function mockSupabase({
+  budgets = BUDGETS,
+  categories = CATEGORIES,
+  frequent = ['cat-gas'],
+  suggestion = null as null | { category_id: string; sample_detail: string },
+} = {}) {
   rpc.mockImplementation((name: string) => {
     if (name === 'ensure_user_group') return Promise.resolve({ data: 'group-1' })
     if (name === 'frequent_expense_categories') {
       return Promise.resolve({ data: frequent.map(id => ({ category_id: id, uses: 3 })) })
+    }
+    if (name === 'suggest_category_for_detail') {
+      return Promise.resolve({ data: suggestion ? [{ ...suggestion, matches: 5 }] : [], error: null })
     }
     return Promise.resolve({ data: null })
   })
@@ -145,5 +153,63 @@ describe('QuickExpenseSheet', () => {
 
     expect(await screen.findByText('Crear presupuesto')).toBeInTheDocument()
     expect(screen.queryByPlaceholderText('0.00')).not.toBeInTheDocument()
+  })
+
+  it('el detalle elige la categoría según el historial', async () => {
+    quickAddTransaction.mockResolvedValue({ success: true })
+    mockSupabase({ suggestion: { category_id: 'cat-super', sample_detail: 'Auto Mercado' } })
+    renderSheet()
+
+    await waitFor(() => expect(screen.getByText('Gasolina')).toBeInTheDocument())
+
+    fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '9000' } })
+    fireEvent.change(screen.getByPlaceholderText('Detalle (opcional)'), { target: { value: 'auto mercado' } })
+
+    // Explica de dónde viene la sugerencia
+    expect(await screen.findByText(/Auto Mercado/)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByText('Guardar gasto'))
+    await waitFor(() => expect(quickAddTransaction).toHaveBeenCalled())
+
+    const formData = quickAddTransaction.mock.calls[0][1] as FormData
+    // Gasolina era la preseleccionada; el detalle la cambió a Supermercado
+    expect(formData.get('categoryId')).toBe('cat-super')
+  })
+
+  it('la categoría elegida a mano le gana a la sugerencia', async () => {
+    quickAddTransaction.mockResolvedValue({ success: true })
+    mockSupabase({ suggestion: { category_id: 'cat-super', sample_detail: 'Auto Mercado' } })
+    renderSheet()
+
+    await waitFor(() => expect(screen.getByText('Gasolina')).toBeInTheDocument())
+
+    fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '9000' } })
+    fireEvent.click(screen.getByText('Casa'))
+    fireEvent.change(screen.getByPlaceholderText('Detalle (opcional)'), { target: { value: 'auto mercado' } })
+
+    await waitFor(() => expect(rpc).toHaveBeenCalledWith('suggest_category_for_detail', expect.anything()))
+
+    fireEvent.click(screen.getByText('Guardar gasto'))
+    await waitFor(() => expect(quickAddTransaction).toHaveBeenCalled())
+
+    const formData = quickAddTransaction.mock.calls[0][1] as FormData
+    expect(formData.get('categoryId')).toBe('cat-casa')
+  })
+
+  it('sin coincidencias no toca la categoría ni muestra aviso', async () => {
+    quickAddTransaction.mockResolvedValue({ success: true })
+    mockSupabase({ suggestion: null })
+    renderSheet()
+
+    await waitFor(() => expect(screen.getByText('Gasolina')).toBeInTheDocument())
+
+    fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '9000' } })
+    fireEvent.change(screen.getByPlaceholderText('Detalle (opcional)'), { target: { value: 'algo nuevo' } })
+
+    await waitFor(() => expect(rpc).toHaveBeenCalledWith('suggest_category_for_detail', expect.anything()))
+
+    fireEvent.click(screen.getByText('Guardar gasto'))
+    await waitFor(() => expect(quickAddTransaction).toHaveBeenCalled())
+    expect((quickAddTransaction.mock.calls[0][1] as FormData).get('categoryId')).toBe('cat-gas')
   })
 })

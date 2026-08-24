@@ -1,15 +1,24 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
-import { X, Check, Loader2, Wallet, Zap } from 'lucide-react'
+import { X, Check, Loader2, Wallet, Zap, Sparkles } from 'lucide-react'
 import { createClient } from '@/utils/supabase/client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { quickAddTransaction } from '@/app/actions/transactions'
 import { useToast } from '@/components/toast'
 import { todayLocal, parseDateString } from '@/utils/date'
-import { pickQuickCategories, type QuickCategory } from '@/utils/quick-categories'
+import {
+  pickQuickCategories,
+  withSuggestedFirst,
+  type QuickCategory,
+} from '@/utils/quick-categories'
+import {
+  suggestCategory,
+  MIN_SUGGEST_LENGTH,
+  type CategorySuggestion,
+} from '@/utils/suggest-category'
 import { notifyTransactionsChanged } from '@/hooks/use-transactions-changed'
 
 type Budget = {
@@ -34,8 +43,13 @@ function formatToday(): string {
 export function QuickExpenseSheet({ onClose }: { onClose: () => void }) {
   const { toast } = useToast()
   const [loading, setLoading] = useState(true)
+  const [groupId, setGroupId] = useState<string | null>(null)
   const [budget, setBudget] = useState<Budget | null>(null)
-  const [categories, setCategories] = useState<QuickCategory[]>([])
+  const [frequentChips, setFrequentChips] = useState<QuickCategory[]>([])
+  const [allCategories, setAllCategories] = useState<QuickCategory[]>([])
+  const [suggestion, setSuggestion] = useState<CategorySuggestion | null>(null)
+  // Si eligen una categoría a mano, el detalle ya no la cambia
+  const manualPick = useRef(false)
   const [amount, setAmount] = useState('')
   const [detail, setDetail] = useState('')
   const [categoryId, setCategoryId] = useState('')
@@ -66,11 +80,14 @@ export function QuickExpenseSheet({ onClose }: { onClose: () => void }) {
         // El del período actual; si no hay ninguno vigente, el más reciente.
         const current = budgets.find(b => b.start_date <= today && b.end_date >= today) || budgets[0] || null
 
+        const expenseCategories = (catsRes.data || []) as QuickCategory[]
         const frequentIds = ((frequentRes.data || []) as { category_id: string }[]).map(r => r.category_id)
-        const chips = pickQuickCategories(frequentIds, (catsRes.data || []) as QuickCategory[])
+        const chips = pickQuickCategories(frequentIds, expenseCategories)
 
+        setGroupId(groupId as string)
         setBudget(current)
-        setCategories(chips)
+        setAllCategories(expenseCategories)
+        setFrequentChips(chips)
         setCategoryId(chips[0]?.id || '')
       } catch {
         if (active) setError('No se pudo preparar la captura rápida.')
@@ -82,6 +99,35 @@ export function QuickExpenseSheet({ onClose }: { onClose: () => void }) {
 
     return () => { active = false }
   }, [])
+
+  // El historial hace de regla: lo que escriben en el detalle elige la
+  // categoría, mientras no la hayan tocado a mano.
+  useEffect(() => {
+    if (!groupId || detail.trim().length < MIN_SUGGEST_LENGTH) return
+
+    let active = true
+    const timer = setTimeout(async () => {
+      const found = await suggestCategory(groupId, detail)
+      if (!active) return
+      setSuggestion(found)
+      if (found && !manualPick.current) setCategoryId(found.categoryId)
+    }, 350)
+
+    return () => { active = false; clearTimeout(timer) }
+  }, [groupId, detail])
+
+  // Al borrar el detalle la sugerencia deja de aplicar, sin tener que limpiarla
+  const activeSuggestion = detail.trim().length >= MIN_SUGGEST_LENGTH ? suggestion : null
+
+  const categories = useMemo(
+    () => withSuggestedFirst(frequentChips, allCategories, activeSuggestion?.categoryId ?? null),
+    [frequentChips, allCategories, activeSuggestion]
+  )
+
+  // Si eligieron otra categoría, el aviso se esconde solo
+  const suggestedName = activeSuggestion && activeSuggestion.categoryId === categoryId
+    ? allCategories.find(c => c.id === activeSuggestion.categoryId)?.name
+    : null
 
   // Cerrar con Escape
   useEffect(() => {
@@ -190,7 +236,7 @@ export function QuickExpenseSheet({ onClose }: { onClose: () => void }) {
                   <button
                     key={category.id}
                     type="button"
-                    onClick={() => setCategoryId(category.id)}
+                    onClick={() => { setCategoryId(category.id); manualPick.current = true }}
                     className={`flex items-center gap-1.5 px-3 py-2 rounded-xl border text-sm transition-all ${
                       selected
                         ? 'border-transparent bg-zinc-900 text-white font-medium'
@@ -212,6 +258,17 @@ export function QuickExpenseSheet({ onClose }: { onClose: () => void }) {
               onKeyDown={e => { if (e.key === 'Enter') handleSave() }}
               className="h-10 text-sm"
             />
+
+            {suggestedName && (
+              <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Sparkles className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                <span className="truncate">
+                  {activeSuggestion?.sample
+                    ? <>Como «{activeSuggestion.sample}» → {suggestedName}</>
+                    : <>Categoría sugerida: {suggestedName}</>}
+                </span>
+              </p>
+            )}
 
             {error && (
               <p className="text-sm text-destructive bg-destructive/10 px-3 py-2 rounded-lg">{error}</p>

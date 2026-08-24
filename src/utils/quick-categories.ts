@@ -38,3 +38,17 @@ export function pickQuickCategories<T extends QuickCategory>(
 
   return [...picked, ...fillers].slice(0, limit)
 }
+
+/**
+ * Deja la categoría sugerida visible aunque no esté entre las más usadas.
+ */
+export function withSuggestedFirst<T extends QuickCategory>(
+  chips: T[],
+  allCategories: T[],
+  suggestedId: string | null
+): T[] {
+  if (!suggestedId || chips.some(c => c.id === suggestedId)) return chips
+
+  const suggested = allCategories.find(c => c.id === suggestedId)
+  return suggested ? [suggested, ...chips] : chips
+}

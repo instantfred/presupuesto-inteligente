@@ -20,6 +20,7 @@ Aplicacion web mobile-first para gestion de finanzas personales y familiares. Pe
 - Duplicar presupuestos anteriores con sus sobres asignados
 - Registro de ingresos y gastos con categorias jerarquicas (padre/subcategoria)
 - Captura rapida de gastos desde el boton flotante: monto + categoria frecuente, con presupuesto y fecha inferidos
+- Auto-categorizacion: el detalle elige la categoria aprendiendo de los gastos anteriores (sin reglas que mantener)
 - Selector visual de emojis para categorias
 - Filtros avanzados en movimientos (tipo, categoria, rango de fechas, busqueda), aplicados en el servidor con paginacion y totales exactos del set filtrado
 - Exportar movimientos a CSV
@@ -83,6 +84,7 @@ Los scripts estan en `supabase/migrations/`, numerados en orden de ejecucion:
 | `011_transactions_search.sql` | Indices en transactions y RPC `search_transactions()`: filtra y pagina en Postgres y devuelve el conteo y los totales del set filtrado completo |
 | `012_frequent_categories.sql` | RPC `frequent_expense_categories()`: categorias de gasto mas usadas, para los chips de la captura rapida |
 | `013_monthly_totals.sql` | RPC `monthly_totals()`: totales por mes para el grafico de tendencia, en vez de bajar todas las transacciones al cliente |
+| `014_category_suggestion.sql` | Extension `unaccent` y RPC `suggest_category_for_detail()`: sugiere la categoria segun el detalle, aprendiendo del historial |
 
 > **Nota:** Si necesitas la funcionalidad de invitar miembros por correo, debes crear manualmente el RPC `invite_user_by_email` en Supabase. Este busca un usuario registrado en `auth.users` por email y lo agrega al grupo familiar indicado.
 
@@ -169,7 +171,7 @@ public/
   register-sw.js        # Registro del Service Worker
   sw.js                 # Service Worker (network-first, cache fallback)
 supabase/
-  migrations/           # Scripts SQL numerados (001 a 013), ejecutar en orden
+  migrations/           # Scripts SQL numerados (001 a 014), ejecutar en orden
 vitest.config.ts        # Configuracion de Vitest
 ```
 
