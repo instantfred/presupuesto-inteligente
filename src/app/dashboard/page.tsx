@@ -16,6 +16,7 @@ import { useConfirm } from '@/components/confirm-dialog'
 import { DashboardSkeleton } from '@/components/skeletons'
 import { daysFromToday } from '@/utils/date'
 import { useMyRole } from '@/hooks/use-my-role'
+import { useTransactionsChanged } from '@/hooks/use-transactions-changed'
 
 type Category = {
   id: string
@@ -180,6 +181,8 @@ export default function DashboardPage() {
   }
 
   useEffect(() => { loadData() }, [])
+
+  useTransactionsChanged(() => { loadData(activeBudget?.id) })
 
   function switchBudget(budgetId: string) {
     setLoading(true)

@@ -20,6 +20,7 @@ import {
 } from 'lucide-react'
 import { ThemeToggle, ThemeToggleMobile } from '@/components/theme-toggle'
 import { useMyRole } from '@/hooks/use-my-role'
+import { QuickExpenseSheet } from '@/components/quick-expense-sheet'
 
 const mainLinks = [
   { href: '/dashboard', label: 'Presupuesto', icon: Wallet },
@@ -37,6 +38,7 @@ export function DashboardNav() {
   const [email, setEmail] = useState<string | null>(null)
   const [moreOpen, setMoreOpen] = useState(false)
   const { canEdit, role } = useMyRole()
+  const [quickOpen, setQuickOpen] = useState(false)
 
   useEffect(() => {
     async function loadUser() {
@@ -81,15 +83,16 @@ export function DashboardNav() {
           )
         })}
 
-        {/* FAB — sólo si el rol permite escribir */}
+        {/* FAB — captura rápida; sólo si el rol permite escribir */}
         {canEdit && (
           <div className="relative -top-4">
-            <Link
-              href="/dashboard/transactions/new"
+            <button
+              onClick={() => setQuickOpen(true)}
+              aria-label="Gasto rápido"
               className="flex items-center justify-center bg-zinc-900 text-white h-13 w-13 rounded-2xl shadow-lg shadow-zinc-900/30 hover:scale-105 active:scale-95 transition-transform"
             >
               <PlusCircle className="h-6 w-6" />
-            </Link>
+            </button>
           </div>
         )}
 
@@ -164,6 +167,15 @@ export function DashboardNav() {
           <span className="font-bold text-lg tracking-tight">Presupuesto</span>
         </div>
 
+        {canEdit && (
+          <button
+            onClick={() => setQuickOpen(true)}
+            className="flex items-center gap-3 px-3 py-2.5 mb-3 rounded-xl text-sm font-medium bg-zinc-900 text-white hover:bg-zinc-800 transition-colors"
+          >
+            <PlusCircle className="h-[18px] w-[18px]" /> Gasto rápido
+          </button>
+        )}
+
         <div className="flex flex-col gap-1 flex-1">
           {allLinks.map((link, i) => {
             const Icon = link.icon
@@ -209,6 +221,8 @@ export function DashboardNav() {
           </form>
         </div>
       </nav>
+
+      {quickOpen && <QuickExpenseSheet onClose={() => setQuickOpen(false)} />}
     </>
   )
 }

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/utils/supabase/client'
 import { Button } from '@/components/ui/button'
 import Link from 'next/link'
@@ -14,6 +14,13 @@ import { useToast } from '@/components/toast'
 import { TransactionsSkeleton } from '@/components/skeletons'
 import { todayLocal } from '@/utils/date'
 import { useMyRole } from '@/hooks/use-my-role'
+import { useTransactionsChanged } from '@/hooks/use-transactions-changed'
+import {
+  fetchTransactions,
+  TRANSACTIONS_PAGE_SIZE,
+  type TransactionFilters,
+  type TransactionRow,
+} from '@/utils/transactions-query'
 
 type Category = {
   id: string
@@ -24,7 +31,17 @@ type Category = {
 }
 
 export default function TransactionsPage() {
-  const [transactions, setTransactions] = useState<any[]>([])
+  const [groupId, setGroupId] = useState<string | null>(null)
+  const [rows, setRows] = useState<TransactionRow[]>([])
+  const [summary, setSummary] = useState({ count: 0, income: 0, expense: 0 })
+  const [loadingMore, setLoadingMore] = useState(false)
+  // Al cambiar un filtro se deja la lista anterior a la vista, atenuada, en vez
+  // de volver al skeleton: filtrar ya no es instantáneo (va al servidor).
+  const [refreshing, setRefreshing] = useState(false)
+  // Se incrementa para volver a pedir la primera página (p. ej. tras un gasto
+  // registrado desde la captura rápida)
+  const [reloadKey, setReloadKey] = useState(0)
+  const [exporting, setExporting] = useState(false)
   const [budgets, setBudgets] = useState<any[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   const [loading, setLoading] = useState(true)
@@ -35,6 +52,8 @@ export default function TransactionsPage() {
   const [filterType, setFilterType] = useState<string>('all')
   const [filterCategoryId, setFilterCategoryId] = useState<string>('all')
   const [filterSearch, setFilterSearch] = useState('')
+  // El texto se manda al servidor con retardo para no consultar por tecla
+  const [searchTerm, setSearchTerm] = useState('')
   const [filterDateFrom, setFilterDateFrom] = useState('')
   const [filterDateTo, setFilterDateTo] = useState('')
   const [showFilters, setShowFilters] = useState(false)
@@ -60,54 +79,68 @@ export default function TransactionsPage() {
     if (result.error) {
       toast(result.error, 'error')
     } else {
-      setTransactions(prev => prev.filter(tx => tx.id !== t.id))
+      setRows(prev => prev.filter(tx => tx.id !== t.id))
+      const amount = parseAmount(t.amount)
+      setSummary(prev => ({
+        count: Math.max(0, prev.count - 1),
+        income: t.type === 'income' ? prev.income - amount : prev.income,
+        expense: t.type === 'expense' ? prev.expense - amount : prev.expense,
+      }))
       toast('Movimiento eliminado')
     }
   }
 
+  // Metadatos: grupo, presupuestos y categorías. Los movimientos los trae el
+  // efecto de abajo, ya filtrados y paginados por el servidor.
   useEffect(() => {
-    async function loadData() {
+    async function loadMetadata() {
       try {
-      const user = await requireAuth()
-      if (!user) return
-      const supabase = createClient()
+        const user = await requireAuth()
+        if (!user) return
+        const supabase = createClient()
 
-      const { data: groupId } = await supabase.rpc('ensure_user_group')
-      if (!groupId) { setLoading(false); return }
+        const { data: group } = await supabase.rpc('ensure_user_group')
+        if (!group) { setLoading(false); return }
 
-      const [groupRes, txRes, budgetsRes, catsRes] = await Promise.all([
-        supabase.from('family_groups').select('currency, decimals').eq('id', groupId).single(),
-        supabase.from('transactions').select('*, categories(id, name, color, type, parent_id), budgets(name, archived)').eq('group_id', groupId).order('date', { ascending: false }).order('created_at', { ascending: false }),
-        supabase.from('budgets').select('id, name, start_date, end_date, archived').eq('group_id', groupId).eq('archived', false).order('start_date', { ascending: false }),
-        supabase.from('categories').select('id, name, color, type, parent_id').eq('group_id', groupId),
-      ])
+        const [groupRes, budgetsRes, catsRes] = await Promise.all([
+          supabase.from('family_groups').select('currency, decimals').eq('id', group).single(),
+          supabase.from('budgets').select('id, name, start_date, end_date, archived').eq('group_id', group).eq('archived', false).order('start_date', { ascending: false }),
+          supabase.from('categories').select('id, name, color, type, parent_id').eq('group_id', group),
+        ])
 
-      if (groupRes.data) {
-        setCurrency(groupRes.data.currency || 'USD')
-        setDecimals(groupRes.data.decimals ?? 2)
-      }
+        if (groupRes.data) {
+          setCurrency(groupRes.data.currency || 'USD')
+          setDecimals(groupRes.data.decimals ?? 2)
+        }
 
-      const allBudgets = budgetsRes.data || []
-      setTransactions(txRes.data || [])
-      setBudgets(allBudgets)
-      setCategories(catsRes.data || [])
+        const allBudgets = budgetsRes.data || []
+        setBudgets(allBudgets)
+        setCategories(catsRes.data || [])
 
-      // Auto-select the current period budget
-      const today = todayLocal()
-      const currentBudget = allBudgets.find(
-        (b: any) => b.start_date <= today && b.end_date >= today
-      )
-      if (currentBudget) {
-        setFilterBudgetId(currentBudget.id)
-      }
+        // Auto-select the current period budget
+        const today = todayLocal()
+        const currentBudget = allBudgets.find(
+          (b: any) => b.start_date <= today && b.end_date >= today
+        )
+        if (currentBudget) {
+          setFilterBudgetId(currentBudget.id)
+        }
+        // Se setea al final: dispara la primera consulta ya con el
+        // presupuesto del período elegido, sin una consulta de más.
+        setGroupId(group)
       } catch {
         setLoadError('Error al cargar los movimientos. Intenta recargar la página.')
-      } finally {
         setLoading(false)
       }
     }
-    loadData()
+    loadMetadata()
   }, [])
+
+  // Retardo del texto de búsqueda
+  useEffect(() => {
+    const timer = setTimeout(() => setSearchTerm(filterSearch), 350)
+    return () => clearTimeout(timer)
+  }, [filterSearch])
 
   // Build a map from category id -> parent color
   function getParentColor(cat: any): string | null {
@@ -141,42 +174,89 @@ export default function TransactionsPage() {
     setFilterCategoryId('all')
   }
 
-  // Build set of category IDs that match the filter (including children of a selected parent)
-  const matchingCategoryIds = (() => {
+  // Categorías que manda el filtro: si se elige una padre, van sus hijas
+  const filterCategoryIds = useMemo(() => {
     if (filterCategoryId === 'all') return null
     const selected = categories.find(c => c.id === filterCategoryId)
-    if (!selected) return new Set([filterCategoryId])
-    // If it's a parent, include all its children
+    if (!selected) return [filterCategoryId]
     if (!selected.parent_id) {
-      const childIds = categories.filter(c => c.parent_id === selected.id).map(c => c.id)
-      return new Set([selected.id, ...childIds])
+      return [selected.id, ...categories.filter(c => c.parent_id === selected.id).map(c => c.id)]
     }
-    return new Set([selected.id])
-  })()
+    return [selected.id]
+  }, [filterCategoryId, categories])
 
-  const filtered = transactions.filter(t => {
-    // Budget filter
-    if (filterBudgetId === 'all') {
-      if (t.budgets?.archived) return false
-    } else {
-      if (t.budget_id !== filterBudgetId) return false
+  const filters = useMemo<TransactionFilters | null>(() => (
+    groupId
+      ? {
+          groupId,
+          budgetId: filterBudgetId,
+          type: filterType,
+          categoryIds: filterCategoryIds,
+          dateFrom: filterDateFrom,
+          dateTo: filterDateTo,
+          search: searchTerm,
+        }
+      : null
+  ), [groupId, filterBudgetId, filterType, filterCategoryIds, filterDateFrom, filterDateTo, searchTerm])
+
+  // Primera página cada vez que cambia un filtro
+  useEffect(() => {
+    if (!filters) return
+    let active = true
+    setRefreshing(true)
+    fetchTransactions(filters, { limit: TRANSACTIONS_PAGE_SIZE })
+      .then(page => {
+        if (!active) return
+        setRows(page.rows)
+        setSummary({ count: page.count, income: page.income, expense: page.expense })
+        setLoadError(null)
+      })
+      .catch(() => {
+        if (active) setLoadError('Error al cargar los movimientos. Intenta recargar la página.')
+      })
+      .finally(() => {
+        if (!active) return
+        setRefreshing(false)
+        setLoading(false)
+      })
+    return () => { active = false }
+  }, [filters, reloadKey])
+
+  useTransactionsChanged(() => setReloadKey(key => key + 1))
+
+  async function loadMore() {
+    if (!filters || loadingMore) return
+    setLoadingMore(true)
+    try {
+      const page = await fetchTransactions(filters, {
+        limit: TRANSACTIONS_PAGE_SIZE,
+        offset: rows.length,
+      })
+      setRows(prev => [...prev, ...page.rows])
+      setSummary({ count: page.count, income: page.income, expense: page.expense })
+    } catch {
+      toast('No se pudieron cargar más movimientos.', 'error')
     }
-    // Type filter
-    if (filterType !== 'all' && t.type !== filterType) return false
-    // Category filter (includes subcategories of selected parent)
-    if (matchingCategoryIds && !matchingCategoryIds.has(t.category_id)) return false
-    // Date range filter
-    if (filterDateFrom && t.date < filterDateFrom) return false
-    if (filterDateTo && t.date > filterDateTo) return false
-    // Text search
-    if (filterSearch) {
-      const q = filterSearch.toLowerCase()
-      const matchDetail = t.detail?.toLowerCase().includes(q)
-      const matchCategory = t.categories?.name?.toLowerCase().includes(q)
-      if (!matchDetail && !matchCategory) return false
-    }
-    return true
-  })
+    setLoadingMore(false)
+  }
+
+  const categoryById = useMemo(
+    () => new Map(categories.map(c => [c.id, c])),
+    [categories]
+  )
+
+  // Las filas vienen planas del RPC; se les vuelve a pegar la categoría (que ya
+  // está cargada en el cliente) para que el render y el CSV no cambien.
+  const filtered = useMemo(
+    () => rows.map(row => ({
+      ...row,
+      categories: categoryById.get(row.category_id) ?? null,
+      budgets: row.budget_name ? { name: row.budget_name } : null,
+    })),
+    [rows, categoryById]
+  )
+
+  const hasMore = filtered.length < summary.count
 
   const hasActiveFilters = filterType !== 'all' || filterCategoryId !== 'all' || filterSearch || filterDateFrom || filterDateTo
 
@@ -204,32 +284,40 @@ export default function TransactionsPage() {
     return `${parseInt(d)} ${months[parseInt(m) - 1]} ${y}`
   }
 
-  function exportCSV() {
-    if (filtered.length === 0) return
+  // Exporta todo lo que coincide con los filtros, no sólo las páginas cargadas
+  async function exportCSV() {
+    if (!filters || summary.count === 0 || exporting) return
+    setExporting(true)
+    try {
+      const all = await fetchTransactions(filters, { limit: null })
 
-    const headers = ['Fecha', 'Tipo', 'Categoría', 'Detalle', 'Monto', 'Presupuesto']
-    const rows = filtered.map(t => [
-      t.date,
-      t.type === 'income' ? 'Ingreso' : 'Gasto',
-      t.categories?.name || 'Sin categoría',
-      (t.detail || '').replace(/"/g, '""'),
-      parseAmount(t.amount).toFixed(decimals),
-      t.budgets?.name || '',
-    ])
+      const headers = ['Fecha', 'Tipo', 'Categoría', 'Detalle', 'Monto', 'Presupuesto']
+      const csvRows = all.rows.map(t => [
+        t.date,
+        t.type === 'income' ? 'Ingreso' : 'Gasto',
+        categoryById.get(t.category_id)?.name || 'Sin categoría',
+        (t.detail || '').replace(/"/g, '""'),
+        parseAmount(t.amount).toFixed(decimals),
+        t.budget_name || '',
+      ])
 
-    const csvContent = [
-      headers.join(','),
-      ...rows.map(row => row.map(cell => `"${cell}"`).join(',')),
-    ].join('\n')
+      const csvContent = [
+        headers.join(','),
+        ...csvRows.map(row => row.map(cell => `"${cell}"`).join(',')),
+      ].join('\n')
 
-    const BOM = '﻿'
-    const blob = new Blob([BOM + csvContent], { type: 'text/csv;charset=utf-8;' })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `movimientos-${todayLocal()}.csv`
-    link.click()
-    URL.revokeObjectURL(url)
+      const BOM = '﻿'
+      const blob = new Blob([BOM + csvContent], { type: 'text/csv;charset=utf-8;' })
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `movimientos-${todayLocal()}.csv`
+      link.click()
+      URL.revokeObjectURL(url)
+    } catch {
+      toast('No se pudo exportar el CSV.', 'error')
+    }
+    setExporting(false)
   }
 
   if (loadError) {
@@ -252,10 +340,10 @@ export default function TransactionsPage() {
       <div className="flex justify-between items-center">
         <h2 className="text-2xl font-bold tracking-tight">Movimientos</h2>
         <div className="flex items-center gap-2">
-          {filtered.length > 0 && (
-            <Button size="sm" variant="outline" className="gap-1.5" onClick={exportCSV}>
+          {summary.count > 0 && (
+            <Button size="sm" variant="outline" className="gap-1.5" onClick={exportCSV} disabled={exporting}>
               <Download className="w-4 h-4" />
-              <span className="hidden sm:inline">CSV</span>
+              <span className="hidden sm:inline">{exporting ? 'Exportando...' : 'CSV'}</span>
             </Button>
           )}
           {canEdit && (
@@ -368,7 +456,7 @@ export default function TransactionsPage() {
           )}
         </div>
       ) : (
-        <div className="bg-card rounded-xl border border-border/60 overflow-hidden">
+        <div className={`bg-card rounded-xl border border-border/60 overflow-hidden transition-opacity ${refreshing ? 'opacity-60' : ''}`}>
           {/* Table header */}
           <div className="hidden sm:grid sm:grid-cols-[1fr_120px_100px_80px] gap-2 px-4 py-2.5 bg-secondary border-b border-border/60 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
             <span>Detalle</span>
@@ -470,23 +558,28 @@ export default function TransactionsPage() {
             </div>
           ))}
 
-          {/* Summary footer */}
+          {/* Cargar más */}
+          {hasMore && (
+            <div className="px-4 py-3 border-b border-border/30 text-center">
+              <Button variant="outline" size="sm" onClick={loadMore} disabled={loadingMore}>
+                {loadingMore ? 'Cargando...' : `Cargar más (${summary.count - filtered.length} restantes)`}
+              </Button>
+            </div>
+          )}
+
+          {/* Summary footer — conteo y totales de todo el set filtrado */}
           <div className="px-4 py-3 bg-secondary border-t border-border/60 flex justify-between items-center">
             <span className="text-xs text-muted-foreground">
-              {filtered.length} movimiento{filtered.length !== 1 ? 's' : ''}
+              {hasMore
+                ? `${filtered.length} de ${summary.count} movimientos`
+                : `${summary.count} movimiento${summary.count !== 1 ? 's' : ''}`}
             </span>
             <div className="flex gap-4 text-xs font-medium tabular-nums">
               <span className="text-emerald-700 dark:text-emerald-400">
-                +{formatCurrency(
-                  filtered.filter(t => t.type === 'income').reduce((sum, t) => sum + (parseAmount(t.amount)), 0),
-                  currency, decimals
-                )}
+                +{formatCurrency(summary.income, currency, decimals)}
               </span>
               <span className="text-foreground">
-                -{formatCurrency(
-                  filtered.filter(t => t.type === 'expense').reduce((sum, t) => sum + (parseAmount(t.amount)), 0),
-                  currency, decimals
-                )}
+                -{formatCurrency(summary.expense, currency, decimals)}
               </span>
             </div>
           </div>
