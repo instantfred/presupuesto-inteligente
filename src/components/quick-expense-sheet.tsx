@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { X, Check, Loader2, Wallet } from 'lucide-react'
+import { X, Check, Loader2, Wallet, Zap } from 'lucide-react'
 import { createClient } from '@/utils/supabase/client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -138,7 +138,12 @@ export function QuickExpenseSheet({ onClose }: { onClose: () => void }) {
         onClick={e => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
-          <h2 className="font-bold text-lg tracking-tight">Gasto rápido</h2>
+          <h2 className="font-bold text-lg tracking-tight flex items-center gap-2">
+            <span className="flex items-center justify-center h-7 w-7 rounded-lg bg-gradient-to-br from-amber-400 to-orange-500 text-zinc-950">
+              <Zap className="h-4 w-4" />
+            </span>
+            Gasto rápido
+          </h2>
           <button onClick={onClose} className="p-1.5 rounded-lg text-muted-foreground hover:bg-secondary transition-colors">
             <X className="w-4 h-4" />
           </button>

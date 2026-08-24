@@ -17,6 +17,7 @@ import {
   PieChart,
   X,
   Eye,
+  Zap,
 } from 'lucide-react'
 import { ThemeToggle, ThemeToggleMobile } from '@/components/theme-toggle'
 import { useMyRole } from '@/hooks/use-my-role'
@@ -89,7 +90,7 @@ export function DashboardNav() {
             <button
               onClick={() => setQuickOpen(true)}
               aria-label="Gasto rápido"
-              className="flex items-center justify-center bg-zinc-900 text-white h-13 w-13 rounded-2xl shadow-lg shadow-zinc-900/30 hover:scale-105 active:scale-95 transition-transform"
+              className="flex items-center justify-center h-13 w-13 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-zinc-950 shadow-lg shadow-orange-500/30 hover:scale-105 active:scale-95 transition-transform"
             >
               <PlusCircle className="h-6 w-6" />
             </button>
@@ -170,9 +171,9 @@ export function DashboardNav() {
         {canEdit && (
           <button
             onClick={() => setQuickOpen(true)}
-            className="flex items-center gap-3 px-3 py-2.5 mb-3 rounded-xl text-sm font-medium bg-zinc-900 text-white hover:bg-zinc-800 transition-colors"
+            className="flex items-center gap-3 px-3 py-2.5 mb-3 rounded-xl text-sm font-semibold bg-gradient-to-r from-amber-400 to-orange-500 text-zinc-950 shadow-sm shadow-orange-500/25 hover:from-amber-300 hover:to-orange-400 transition-colors"
           >
-            <PlusCircle className="h-[18px] w-[18px]" /> Gasto rápido
+            <Zap className="h-[18px] w-[18px]" /> Gasto rápido
           </button>
         )}
 
