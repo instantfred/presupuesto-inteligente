@@ -5,10 +5,48 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { updateGroupSettings } from '@/app/actions/settings'
-import { CheckCircle } from 'lucide-react'
+import { CheckCircle, Lock } from 'lucide-react'
+import { NO_ADMIN_PERMISSION } from '@/utils/roles'
 
-export function SettingsForm({ initialCurrency, initialDecimals }: { initialCurrency: string, initialDecimals: number }) {
+const CURRENCY_LABELS: Record<string, string> = {
+  USD: 'Dólares (USD $)',
+  CRC: 'Colones (CRC ₡)',
+}
+
+export function SettingsForm({
+  initialCurrency,
+  initialDecimals,
+  canEdit,
+}: {
+  initialCurrency: string
+  initialDecimals: number
+  canEdit: boolean
+}) {
   const [state, formAction, isPending] = useActionState(updateGroupSettings, null)
+
+  // Estos ajustes aplican a todo el grupo, así que sólo los cambia un admin.
+  if (!canEdit) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Preferencias Regionales</CardTitle>
+          <CardDescription className="flex items-center gap-1.5">
+            <Lock className="w-3.5 h-3.5" /> {NO_ADMIN_PERMISSION}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-2 text-sm">
+          <p>
+            <span className="text-muted-foreground">Moneda: </span>
+            {CURRENCY_LABELS[initialCurrency] || initialCurrency}
+          </p>
+          <p>
+            <span className="text-muted-foreground">Decimales: </span>
+            {initialDecimals}
+          </p>
+        </CardContent>
+      </Card>
+    )
+  }
 
   return (
     <Card>

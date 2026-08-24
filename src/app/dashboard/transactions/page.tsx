@@ -13,6 +13,7 @@ import { useConfirm } from '@/components/confirm-dialog'
 import { useToast } from '@/components/toast'
 import { TransactionsSkeleton } from '@/components/skeletons'
 import { todayLocal } from '@/utils/date'
+import { useMyRole } from '@/hooks/use-my-role'
 
 type Category = {
   id: string
@@ -40,6 +41,7 @@ export default function TransactionsPage() {
   const [deletingIds, setDeletingIds] = useState<Set<string>>(new Set())
   const confirm = useConfirm()
   const { toast } = useToast()
+  const { canEdit } = useMyRole()
 
   const handleDelete = async (t: any) => {
     const ok = await confirm({
@@ -256,12 +258,14 @@ export default function TransactionsPage() {
               <span className="hidden sm:inline">CSV</span>
             </Button>
           )}
-          <Link href="/dashboard/transactions/new">
-            <Button size="sm" className="gap-1.5">
-              <PlusCircle className="w-4 h-4" />
-              Nuevo
-            </Button>
-          </Link>
+          {canEdit && (
+            <Link href="/dashboard/transactions/new">
+              <Button size="sm" className="gap-1.5">
+                <PlusCircle className="w-4 h-4" />
+                Nuevo
+              </Button>
+            </Link>
+          )}
         </div>
       </div>
 
@@ -357,9 +361,11 @@ export default function TransactionsPage() {
           <p className="text-muted-foreground mb-4">
             {filterBudgetId !== 'all' ? 'No hay movimientos en este presupuesto.' : 'No hay movimientos registrados.'}
           </p>
-          <Link href="/dashboard/transactions/new">
-            <Button variant="outline" size="sm">Registrar primer movimiento</Button>
-          </Link>
+          {canEdit && (
+            <Link href="/dashboard/transactions/new">
+              <Button variant="outline" size="sm">Registrar primer movimiento</Button>
+            </Link>
+          )}
         </div>
       ) : (
         <div className="bg-card rounded-xl border border-border/60 overflow-hidden">
@@ -423,6 +429,8 @@ export default function TransactionsPage() {
 
                     {/* Actions */}
                     <div className="hidden sm:flex items-center justify-end gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                      {canEdit && (
+                      <>
                       <Link href={`/dashboard/transactions/${t.id}/edit`}>
                         <button className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-zinc-100 transition-colors">
                           <Edit2 className="w-3.5 h-3.5" />
@@ -434,10 +442,14 @@ export default function TransactionsPage() {
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
+                      </>
+                      )}
                     </div>
 
                     {/* Mobile: amount already shown, add swipe actions via tap */}
                     <div className="flex sm:hidden items-center gap-1">
+                      {canEdit && (
+                      <>
                       <Link href={`/dashboard/transactions/${t.id}/edit`}>
                         <button className="p-1.5 rounded-md text-muted-foreground hover:text-foreground">
                           <Edit2 className="w-3.5 h-3.5" />
@@ -449,6 +461,8 @@ export default function TransactionsPage() {
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
+                      </>
+                      )}
                     </div>
                   </div>
                 )

@@ -1,7 +1,7 @@
 'use server'
 
-import { createClient } from '@/utils/supabase/server'
 import { revalidatePath } from 'next/cache'
+import { requireAdmin } from '@/utils/group-context'
 
 export async function updateGroupSettings(prevState: any, formData: FormData) {
   const currency = formData.get('currency') as string
@@ -12,10 +12,7 @@ export async function updateGroupSettings(prevState: any, formData: FormData) {
   }
 
   try {
-    const supabase = await createClient()
-    const { data: groupId, error: groupError } = await supabase.rpc('ensure_user_group')
-
-    if (groupError || !groupId) throw new Error('No se pudo verificar tu grupo familiar.')
+    const { groupId, supabase } = await requireAdmin()
 
     const { error } = await supabase
       .from('family_groups')

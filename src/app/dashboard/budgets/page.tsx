@@ -24,9 +24,11 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 import { BudgetsSkeleton } from '@/components/skeletons'
+import { useMyRole } from '@/hooks/use-my-role'
 
 export default function BudgetsPage() {
   const [state, formAction, isPending] = useActionState(createBudget, null)
+  const { canEdit } = useMyRole()
   const [budgets, setBudgets] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [archivedOpen, setArchivedOpen] = useState(false)
@@ -191,6 +193,7 @@ export default function BudgetsPage() {
           <div className="flex items-center gap-1 shrink-0">
             {archived ? (
               <>
+                {canEdit && (<>
                 <button
                   onClick={() => handleUnarchive(budget)}
                   disabled={isLoading}
@@ -207,6 +210,7 @@ export default function BudgetsPage() {
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
+                </>)}
               </>
             ) : (
               <>
@@ -217,6 +221,7 @@ export default function BudgetsPage() {
                 >
                   <FileText className="h-4 w-4" />
                 </Link>
+                {canEdit && (<>
                 <button
                   onClick={() => setEditingBudget(budget)}
                   disabled={isLoading}
@@ -241,6 +246,7 @@ export default function BudgetsPage() {
                 >
                   <Archive className="h-4 w-4" />
                 </button>
+                </>)}
                 <Link href={`/dashboard/budgets/${budget.id}`}>
                   <ChevronRight className="w-4 h-4 text-muted-foreground/40 group-hover:text-foreground transition-colors" />
                 </Link>
@@ -270,7 +276,8 @@ export default function BudgetsPage() {
     <div className="space-y-6">
       <h2 className="text-2xl font-bold tracking-tight">Mis Presupuestos</h2>
 
-      <div className="grid md:grid-cols-2 gap-6">
+      <div className={`grid gap-6 ${canEdit ? 'md:grid-cols-2' : ''}`}>
+        {canEdit && (
         <Card>
           <CardHeader>
             <CardTitle>Crear Presupuesto</CardTitle>
@@ -327,6 +334,7 @@ export default function BudgetsPage() {
             </form>
           </CardContent>
         </Card>
+        )}
 
         <div className="space-y-6">
           <Card>

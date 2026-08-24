@@ -14,6 +14,7 @@ import { ArrowLeft, Calendar, CheckCircle2, AlertTriangle, Lock, Printer, Target
 import { useConfirm } from '@/components/confirm-dialog'
 import { useToast } from '@/components/toast'
 import { PageSkeleton } from '@/components/skeletons'
+import { useMyRole } from '@/hooks/use-my-role'
 
 type Category = {
   id: string
@@ -74,6 +75,7 @@ export default function BudgetReportPage() {
   const [closing, setClosing] = useState(false)
   const confirm = useConfirm()
   const { toast } = useToast()
+  const { canEdit } = useMyRole()
 
   async function loadData() {
     try {
@@ -275,7 +277,7 @@ export default function BudgetReportPage() {
           <Button variant="outline" size="sm" onClick={() => window.print()}>
             <Printer className="w-4 h-4 mr-1" /> Imprimir
           </Button>
-          {openCount > 0 && (
+          {canEdit && openCount > 0 && (
             <Button size="sm" onClick={handleCloseAll} disabled={closing}>
               <Lock className="w-4 h-4 mr-1" /> {closing ? 'Cerrando...' : `Cerrar ${openCount} sobre${openCount === 1 ? '' : 's'}`}
             </Button>

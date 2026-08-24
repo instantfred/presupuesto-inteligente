@@ -1,18 +1,7 @@
 'use server'
 
-import { createClient } from '@/utils/supabase/server'
 import { revalidatePath } from 'next/cache'
-
-async function getUserGroupId() {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) throw new Error('No autenticado')
-
-  const { data, error } = await supabase.rpc('ensure_user_group')
-
-  if (error || !data) throw new Error('No se pudo inicializar tu espacio personal.')
-  return { groupId: data, supabase }
-}
+import { requireEditor } from '@/utils/group-context'
 
 export async function upsertEnvelope(prevState: any, formData: FormData) {
   const budgetId = formData.get('budgetId') as string
@@ -30,7 +19,7 @@ export async function upsertEnvelope(prevState: any, formData: FormData) {
   }
 
   try {
-    const { groupId, supabase } = await getUserGroupId()
+    const { groupId, supabase } = await requireEditor()
 
     const { error } = await supabase
       .from('budget_envelopes')
@@ -59,7 +48,7 @@ export async function upsertEnvelope(prevState: any, formData: FormData) {
 
 export async function setEnvelopeClosed(envelopeId: string, budgetId: string, closed: boolean) {
   try {
-    const { groupId, supabase } = await getUserGroupId()
+    const { groupId, supabase } = await requireEditor()
 
     const { error } = await supabase
       .from('budget_envelopes')
@@ -72,14 +61,14 @@ export async function setEnvelopeClosed(envelopeId: string, budgetId: string, cl
     revalidatePath(`/dashboard/budgets/${budgetId}`)
     revalidatePath('/dashboard')
     return { success: true }
-  } catch {
-    return { error: 'No se pudo actualizar el sobre.' }
+  } catch (error: any) {
+    return { error: error.message || 'No se pudo actualizar el sobre.' }
   }
 }
 
 export async function closeAllEnvelopes(budgetId: string) {
   try {
-    const { groupId, supabase } = await getUserGroupId()
+    const { groupId, supabase } = await requireEditor()
 
     const { error } = await supabase
       .from('budget_envelopes')
@@ -94,14 +83,14 @@ export async function closeAllEnvelopes(budgetId: string) {
     revalidatePath(`/dashboard/budgets/${budgetId}/report`)
     revalidatePath('/dashboard')
     return { success: true }
-  } catch {
-    return { error: 'No se pudieron cerrar los sobres.' }
+  } catch (error: any) {
+    return { error: error.message || 'No se pudieron cerrar los sobres.' }
   }
 }
 
 export async function deleteEnvelope(envelopeId: string, budgetId: string) {
   try {
-    const { groupId, supabase } = await getUserGroupId()
+    const { groupId, supabase } = await requireEditor()
 
     const { error } = await supabase
       .from('budget_envelopes')
@@ -114,7 +103,7 @@ export async function deleteEnvelope(envelopeId: string, budgetId: string) {
     revalidatePath(`/dashboard/budgets/${budgetId}`)
     revalidatePath('/dashboard')
     return { success: true }
-  } catch {
-    return { error: 'No se pudo eliminar el sobre.' }
+  } catch (error: any) {
+    return { error: error.message || 'No se pudo eliminar el sobre.' }
   }
 }

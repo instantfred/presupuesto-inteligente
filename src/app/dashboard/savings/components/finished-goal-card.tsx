@@ -33,6 +33,7 @@ type FinishedGoalCardProps = {
   onDelete: (goal: Goal) => void
   currency: string
   decimals: number
+  canEdit: boolean
 }
 
 export function FinishedGoalCard({
@@ -45,6 +46,7 @@ export function FinishedGoalCard({
   onDelete,
   currency,
   decimals,
+  canEdit,
 }: FinishedGoalCardProps) {
   const target = parseAmount(goal.target_amount)
   const saved = contributions
@@ -79,6 +81,7 @@ export function FinishedGoalCard({
               </p>
             </div>
           </div>
+          {canEdit && (
           <div className="flex items-center gap-1 shrink-0 ml-2">
             {!isArchived && (
               <Button
@@ -99,6 +102,7 @@ export function FinishedGoalCard({
               <Trash2 className="w-3.5 h-3.5" />
             </Button>
           </div>
+          )}
         </div>
 
         {/* Progress bar */}

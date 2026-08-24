@@ -1,19 +1,8 @@
 'use server'
 
-import { createClient } from '@/utils/supabase/server'
 import { revalidatePath } from 'next/cache'
+import { requireEditor } from '@/utils/group-context'
 import { redirect } from 'next/navigation'
-
-async function getUserGroupId() {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) throw new Error('No autenticado')
-
-  const { data, error } = await supabase.rpc('ensure_user_group')
-
-  if (error || !data) throw new Error('No se pudo inicializar tu espacio personal.')
-  return { groupId: data, supabase }
-}
 
 export async function createTransaction(prevState: any, formData: FormData) {
   const amount = formData.get('amount') as string
@@ -28,7 +17,7 @@ export async function createTransaction(prevState: any, formData: FormData) {
   }
 
   try {
-    const { groupId, supabase } = await getUserGroupId()
+    const { groupId, supabase } = await requireEditor()
 
     const { error } = await supabase.from('transactions').insert([
       {
@@ -68,7 +57,7 @@ export async function updateTransaction(prevState: any, formData: FormData) {
   }
 
   try {
-    const { groupId, supabase } = await getUserGroupId()
+    const { groupId, supabase } = await requireEditor()
 
     const { error } = await supabase
       .from('transactions')
@@ -97,7 +86,7 @@ export async function updateTransaction(prevState: any, formData: FormData) {
 
 export async function deleteTransaction(id: string) {
   try {
-    const { groupId, supabase } = await getUserGroupId()
+    const { groupId, supabase } = await requireEditor()
     
     const { error } = await supabase
       .from('transactions')
@@ -110,7 +99,7 @@ export async function deleteTransaction(id: string) {
     revalidatePath('/dashboard/transactions')
     revalidatePath('/dashboard')
     return { success: true }
-  } catch {
-    return { error: 'No se pudo eliminar el movimiento.' }
+  } catch (error: any) {
+    return { error: error.message || 'No se pudo eliminar el movimiento.' }
   }
 }

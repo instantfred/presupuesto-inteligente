@@ -4,6 +4,7 @@ import { useActionState, useEffect, useState } from 'react'
 import { createClient } from '@/utils/supabase/client'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { useMyRole } from '@/hooks/use-my-role'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { createCategory, updateCategory, deleteCategory } from '@/app/actions/categories'
@@ -19,6 +20,7 @@ export default function CategoriesPage() {
   const [categories, setCategories] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [editingCategory, setEditingCategory] = useState<any>(null)
+  const { canEdit } = useMyRole()
   const [selectedIcon, setSelectedIcon] = useState('')
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
@@ -90,7 +92,8 @@ export default function CategoriesPage() {
     <div className="space-y-6">
       <h2 className="text-2xl font-bold tracking-tight">Categorías</h2>
       
-      <div className="grid md:grid-cols-2 gap-6">
+      <div className={`grid gap-6 ${canEdit ? 'md:grid-cols-2' : ''}`}>
+        {canEdit && (
         <Card className={editingCategory ? "border-indigo-500 shadow-md" : ""}>
           <CardHeader>
             <div className="flex justify-between items-center">
@@ -164,6 +167,7 @@ export default function CategoriesPage() {
             </form>
           </CardContent>
         </Card>
+        )}
 
         <Card>
           <CardHeader>
@@ -176,7 +180,7 @@ export default function CategoriesPage() {
             {loading ? (
               <CategoriesSkeleton />
             ) : mainCategories.length === 0 ? (
-              <p className="text-sm text-zinc-500 text-center py-4">No tienes categorías aún. Crea tu primera categoría a la izquierda.</p>
+              <p className="text-sm text-zinc-500 text-center py-4">{canEdit ? 'No tienes categorías aún. Crea tu primera categoría a la izquierda.' : 'Este grupo no tiene categorías todavía.'}</p>
             ) : (
               <ul className="space-y-3">
                 {mainCategories.map(cat => (
@@ -190,6 +194,7 @@ export default function CategoriesPage() {
                         </span>
                       </div>
                       
+                      {canEdit && (
                       <div className="flex items-center space-x-2 opacity-0 group-hover:opacity-100 transition-opacity">
                         <Button variant="ghost" size="icon" className="h-8 w-8 text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50" onClick={() => { setEditingCategory(cat); setSelectedIcon(cat.icon || '') }}>
                           <Edit2 className="h-4 w-4" />
@@ -198,6 +203,7 @@ export default function CategoriesPage() {
                           <Trash2 className="h-4 w-4" />
                         </Button>
                       </div>
+                      )}
                     </div>
                     {/* Subcategories */}
                     {categories.filter(sub => sub.parent_id === cat.id).length > 0 && (
@@ -210,6 +216,7 @@ export default function CategoriesPage() {
                                 {sub.type === 'income' ? 'Ingreso' : sub.type === 'expense' ? 'Gasto' : 'Transferencia'}
                               </span>
                             </div>
+                            {canEdit && (
                             <div className="flex items-center space-x-1 opacity-0 group-hover:opacity-100 transition-opacity">
                               <Button variant="ghost" size="icon" className="h-6 w-6 text-indigo-600 hover:bg-indigo-50" onClick={() => { setEditingCategory(sub); setSelectedIcon(sub.icon || '') }}>
                                 <Edit2 className="h-3 w-3" />
@@ -218,6 +225,7 @@ export default function CategoriesPage() {
                                 <Trash2 className="h-3 w-3" />
                               </Button>
                             </div>
+                            )}
                           </div>
                         ))}
                       </div>

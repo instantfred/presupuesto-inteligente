@@ -13,6 +13,7 @@ import { withTimeout, TimeoutError } from '@/utils/with-timeout'
 import { ArrowLeft, Calendar, Trash2, AlertTriangle, CheckCircle2, Wallet, Lock, Unlock, FileText } from 'lucide-react'
 import { useConfirm } from '@/components/confirm-dialog'
 import { PageSkeleton } from '@/components/skeletons'
+import { useMyRole } from '@/hooks/use-my-role'
 
 type Category = {
   id: string
@@ -48,6 +49,7 @@ export default function BudgetDetailPage() {
   const [transactions, setTransactions] = useState<Transaction[]>([])
   const [currency, setCurrency] = useState('USD')
   const [decimals, setDecimals] = useState(2)
+  const { canEdit } = useMyRole()
   const [editingAmounts, setEditingAmounts] = useState<Record<string, string>>({})
   const [editingNotes, setEditingNotes] = useState<Record<string, string>>({})
   const [savingId, setSavingId] = useState<string | null>(null)
@@ -262,7 +264,12 @@ export default function BudgetDetailPage() {
       {totalIncome === 0 && (
         <div className="flex items-center gap-2 p-3 bg-amber-50 border border-amber-200 text-amber-700 text-sm rounded-lg">
           <AlertTriangle className="w-4 h-4 flex-shrink-0" />
-          <span>No hay ingresos registrados en este período. <Link href="/dashboard/transactions/new" className="underline font-medium">Registra un ingreso</Link> para empezar a asignar sobres.</span>
+          <span>
+            No hay ingresos registrados en este período.{' '}
+            {canEdit && (
+              <><Link href="/dashboard/transactions/new" className="underline font-medium">Registra un ingreso</Link> para empezar a asignar sobres.</>
+            )}
+          </span>
         </div>
       )}
 
@@ -272,9 +279,11 @@ export default function BudgetDetailPage() {
           <CardContent className="p-8 text-center">
             <Wallet className="w-12 h-12 mx-auto text-zinc-300 mb-3" />
             <p className="text-zinc-500 mb-2">No hay subcategorías de gasto para asignar sobres.</p>
-            <Link href="/dashboard/categories">
-              <Button variant="outline" size="sm">Crear subcategorías</Button>
-            </Link>
+            {canEdit && (
+              <Link href="/dashboard/categories">
+                <Button variant="outline" size="sm">Crear subcategorías</Button>
+              </Link>
+            )}
           </CardContent>
         </Card>
       ) : (
@@ -406,6 +415,7 @@ export default function BudgetDetailPage() {
                         <p className="text-xs text-muted-foreground whitespace-pre-line bg-secondary/50 rounded-md px-2.5 py-1.5">{envelope.notes}</p>
                       )}
 
+                      {canEdit && (
                       <div className="space-y-2">
                         {isEditing ? (
                           <>
@@ -502,6 +512,7 @@ export default function BudgetDetailPage() {
                           </div>
                         )}
                       </div>
+                      )}
                     </div>
                   )
                 })}

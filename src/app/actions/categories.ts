@@ -1,18 +1,7 @@
 'use server'
 
-import { createClient } from '@/utils/supabase/server'
 import { revalidatePath } from 'next/cache'
-
-async function getUserGroupId() {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) throw new Error('No autenticado')
-
-  const { data, error } = await supabase.rpc('ensure_user_group')
-
-  if (error || !data) throw new Error('No se pudo inicializar tu espacio personal.')
-  return { groupId: data, supabase }
-}
+import { requireEditor } from '@/utils/group-context'
 
 export async function createCategory(prevState: any, formData: FormData) {
   const name = formData.get('name') as string
@@ -26,7 +15,7 @@ export async function createCategory(prevState: any, formData: FormData) {
   }
 
   try {
-    const { groupId, supabase } = await getUserGroupId()
+    const { groupId, supabase } = await requireEditor()
 
     const { error } = await supabase.from('categories').insert([
       {
@@ -63,7 +52,7 @@ export async function updateCategory(prevState: any, formData: FormData) {
   }
 
   try {
-    const { groupId, supabase } = await getUserGroupId()
+    const { groupId, supabase } = await requireEditor()
 
     const { error } = await supabase
       .from('categories')
@@ -90,7 +79,7 @@ export async function updateCategory(prevState: any, formData: FormData) {
 
 export async function deleteCategory(id: string) {
   try {
-    const { groupId, supabase } = await getUserGroupId()
+    const { groupId, supabase } = await requireEditor()
 
     const { error } = await supabase
       .from('categories')

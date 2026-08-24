@@ -16,8 +16,10 @@ import {
   MoreHorizontal,
   PieChart,
   X,
+  Eye,
 } from 'lucide-react'
 import { ThemeToggle, ThemeToggleMobile } from '@/components/theme-toggle'
+import { useMyRole } from '@/hooks/use-my-role'
 
 const mainLinks = [
   { href: '/dashboard', label: 'Presupuesto', icon: Wallet },
@@ -34,6 +36,7 @@ export function DashboardNav() {
   const pathname = usePathname()
   const [email, setEmail] = useState<string | null>(null)
   const [moreOpen, setMoreOpen] = useState(false)
+  const { canEdit, role } = useMyRole()
 
   useEffect(() => {
     async function loadUser() {
@@ -78,15 +81,17 @@ export function DashboardNav() {
           )
         })}
 
-        {/* FAB */}
-        <div className="relative -top-4">
-          <Link
-            href="/dashboard/transactions/new"
-            className="flex items-center justify-center bg-zinc-900 text-white h-13 w-13 rounded-2xl shadow-lg shadow-zinc-900/30 hover:scale-105 active:scale-95 transition-transform"
-          >
-            <PlusCircle className="h-6 w-6" />
-          </Link>
-        </div>
+        {/* FAB — sólo si el rol permite escribir */}
+        {canEdit && (
+          <div className="relative -top-4">
+            <Link
+              href="/dashboard/transactions/new"
+              className="flex items-center justify-center bg-zinc-900 text-white h-13 w-13 rounded-2xl shadow-lg shadow-zinc-900/30 hover:scale-105 active:scale-95 transition-transform"
+            >
+              <PlusCircle className="h-6 w-6" />
+            </Link>
+          </div>
+        )}
 
         {/* More menu trigger */}
         <button
@@ -130,6 +135,11 @@ export function DashboardNav() {
               <ThemeToggleMobile />
               {email && (
                 <p className="text-xs text-muted-foreground px-3.5 mb-2 mt-2 truncate">{email}</p>
+              )}
+              {role === 'viewer' && (
+                <p className="flex items-center gap-2 text-xs text-muted-foreground px-3.5 mb-2">
+                  <Eye className="h-3.5 w-3.5" /> Solo lectura
+                </p>
               )}
               <form action={logout}>
                 <button
@@ -183,6 +193,11 @@ export function DashboardNav() {
           <ThemeToggle />
           {email && (
             <p className="text-xs text-muted-foreground truncate mb-1 px-3">{email}</p>
+          )}
+          {role === 'viewer' && (
+            <p className="flex items-center gap-2 text-xs text-muted-foreground mb-1 px-3">
+              <Eye className="h-3.5 w-3.5" /> Solo lectura
+            </p>
           )}
           <form action={logout}>
             <button

@@ -22,6 +22,7 @@ import { SavingsProjection } from './components/savings-projection'
 import { ActiveGoalCard } from './components/active-goal-card'
 import { FinishedGoalCard } from './components/finished-goal-card'
 import { daysFromToday } from '@/utils/date'
+import { useMyRole } from '@/hooks/use-my-role'
 
 type Goal = {
   id: string
@@ -44,6 +45,7 @@ type Contribution = {
 }
 
 export default function SavingsPage() {
+  const { canEdit } = useMyRole()
   const [createState, createAction, isCreating] = useActionState(createSavingsGoal, null)
   const [updateState, updateAction, isUpdating] = useActionState(updateSavingsGoal, null)
   const [contribState, contribAction, isContributing] = useActionState(addContribution, null)
@@ -241,6 +243,7 @@ export default function SavingsPage() {
         <Target className="w-6 h-6" /> Metas de Ahorro
       </h2>
 
+      {canEdit && (
       <div className="grid md:grid-cols-2 gap-6">
         <SavingsGoalForm
           editingGoal={editingGoal}
@@ -269,6 +272,7 @@ export default function SavingsPage() {
           />
         )}
       </div>
+      )}
 
       {/* Active goals */}
       {activeGoals.length > 0 && (
@@ -292,6 +296,7 @@ export default function SavingsPage() {
               onDeleteContribution={handleDeleteContribution}
               currency={currency}
               decimals={decimals}
+              canEdit={canEdit}
             />
           ))}
         </div>
@@ -315,6 +320,7 @@ export default function SavingsPage() {
               onDelete={handleDelete}
               currency={currency}
               decimals={decimals}
+              canEdit={canEdit}
             />
           ))}
         </div>
@@ -343,6 +349,7 @@ export default function SavingsPage() {
               onDelete={handleDelete}
               currency={currency}
               decimals={decimals}
+              canEdit={canEdit}
             />
           ))}
         </div>
@@ -352,7 +359,7 @@ export default function SavingsPage() {
       {goals.length === 0 && (
         <div className="text-center py-12">
           <Target className="w-10 h-10 mx-auto text-muted-foreground/30 mb-3" />
-          <p className="text-sm text-muted-foreground">Crea tu primera meta de ahorro arriba.</p>
+          <p className="text-sm text-muted-foreground">{canEdit ? 'Crea tu primera meta de ahorro arriba.' : 'Este grupo no tiene metas de ahorro todavía.'}</p>
         </div>
       )}
     </div>

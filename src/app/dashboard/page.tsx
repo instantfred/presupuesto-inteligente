@@ -15,6 +15,7 @@ import { upsertEnvelope, deleteEnvelope, setEnvelopeClosed } from '@/app/actions
 import { useConfirm } from '@/components/confirm-dialog'
 import { DashboardSkeleton } from '@/components/skeletons'
 import { daysFromToday } from '@/utils/date'
+import { useMyRole } from '@/hooks/use-my-role'
 
 type Category = {
   id: string
@@ -44,6 +45,7 @@ export default function DashboardPage() {
   const [transactions, setTransactions] = useState<any[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   const [envelopes, setEnvelopes] = useState<Envelope[]>([])
+  const { canEdit } = useMyRole()
   const [editingAmounts, setEditingAmounts] = useState<Record<string, string>>({})
   const [editingNotes, setEditingNotes] = useState<Record<string, string>>({})
   const [savingId, setSavingId] = useState<string | null>(null)
@@ -360,13 +362,21 @@ export default function DashboardPage() {
           <div className="h-16 w-16 rounded-2xl bg-zinc-900 flex items-center justify-center mb-5">
             <Wallet className="h-8 w-8 text-white" />
           </div>
-          <h1 className="text-2xl font-bold mb-2">Crea tu primer presupuesto</h1>
-          <p className="text-muted-foreground mb-6 max-w-sm">Define un período y empieza a asignar cada peso a un sobre.</p>
-          <Link href="/dashboard/budgets">
-            <Button size="lg">
-              Comenzar <ArrowRight className="ml-2 w-4 h-4" />
-            </Button>
-          </Link>
+          <h1 className="text-2xl font-bold mb-2">
+            {canEdit ? 'Crea tu primer presupuesto' : 'Todavía no hay presupuestos'}
+          </h1>
+          <p className="text-muted-foreground mb-6 max-w-sm">
+            {canEdit
+              ? 'Define un período y empieza a asignar cada peso a un sobre.'
+              : 'Cuando un editor del grupo cree un presupuesto, lo verás acá.'}
+          </p>
+          {canEdit && (
+            <Link href="/dashboard/budgets">
+              <Button size="lg">
+                Comenzar <ArrowRight className="ml-2 w-4 h-4" />
+              </Button>
+            </Link>
+          )}
         </div>
       ) : (
         <>
@@ -606,7 +616,10 @@ export default function DashboardPage() {
             {totalIncome === 0 && (
               <div className="flex items-center gap-2.5 p-3.5 bg-amber-50 border border-amber-200/60 text-amber-800 text-sm rounded-xl">
                 <AlertTriangle className="w-4 h-4 flex-shrink-0 text-amber-500" />
-                <span>Registra un ingreso para empezar a asignar sobres. <Link href="/dashboard/transactions/new" className="underline font-medium">Agregar ingreso</Link></span>
+                <span>
+                  Registra un ingreso para empezar a asignar sobres.{' '}
+                  {canEdit && <Link href="/dashboard/transactions/new" className="underline font-medium">Agregar ingreso</Link>}
+                </span>
               </div>
             )}
 
@@ -615,9 +628,11 @@ export default function DashboardPage() {
                 <CardContent className="p-6 text-center">
                   <Wallet className="w-10 h-10 mx-auto text-zinc-300 mb-2" />
                   <p className="text-sm text-zinc-500 mb-3">Crea subcategorías de gasto para asignar sobres.</p>
-                  <Link href="/dashboard/categories">
-                    <Button variant="outline" size="sm">Ir a categorías</Button>
-                  </Link>
+                  {canEdit && (
+                    <Link href="/dashboard/categories">
+                      <Button variant="outline" size="sm">Ir a categorías</Button>
+                    </Link>
+                  )}
                 </CardContent>
               </Card>
             ) : (
@@ -759,6 +774,7 @@ export default function DashboardPage() {
                               <p className="text-xs text-muted-foreground whitespace-pre-line bg-secondary/50 rounded-md px-2.5 py-1.5">{envelope.notes}</p>
                             )}
 
+                            {canEdit && (
                             <div className="space-y-2">
                               {isEditing ? (
                                 <>
@@ -855,6 +871,7 @@ export default function DashboardPage() {
                                 </div>
                               )}
                             </div>
+                            )}
                           </div>
                         )
                       })}

@@ -10,6 +10,8 @@ import { updateTransaction } from '@/app/actions/transactions'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { PageSkeleton } from '@/components/skeletons'
+import { ReadOnlyNotice } from '@/components/read-only-notice'
+import { useMyRole } from '@/hooks/use-my-role'
 
 export default function EditTransactionPage() {
   const params = useParams()
@@ -23,6 +25,7 @@ export default function EditTransactionPage() {
   const [transaction, setTransaction] = useState<any>(null)
 
   const [clientError, setClientError] = useState<string | null>(null)
+  const { canEdit, loading: roleLoading } = useMyRole()
   const [selectedType, setSelectedType] = useState('expense')
   const [selectedMainCategory, setSelectedMainCategory] = useState('')
   const [selectedSubCategory, setSelectedSubCategory] = useState('')
@@ -71,8 +74,12 @@ export default function EditTransactionPage() {
     loadData()
   }, [transactionId, router])
 
-  if (loading) {
+  if (loading || roleLoading) {
     return <PageSkeleton />
+  }
+
+  if (!canEdit) {
+    return <ReadOnlyNotice backHref="/dashboard/transactions" backLabel="Volver a movimientos" />
   }
 
   if (!transaction) return null

@@ -1,19 +1,8 @@
 'use server'
 
-import { createClient } from '@/utils/supabase/server'
 import { toDateString } from '@/utils/date'
 import { revalidatePath } from 'next/cache'
-
-async function getUserGroupId() {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) throw new Error('No autenticado')
-
-  const { data, error } = await supabase.rpc('ensure_user_group')
-
-  if (error || !data) throw new Error('No se pudo inicializar tu espacio personal.')
-  return { groupId: data, supabase }
-}
+import { requireEditor } from '@/utils/group-context'
 
 export async function createSavingsGoal(prevState: any, formData: FormData) {
   const name = formData.get('name') as string
@@ -37,7 +26,7 @@ export async function createSavingsGoal(prevState: any, formData: FormData) {
   }
 
   try {
-    const { groupId, supabase } = await getUserGroupId()
+    const { groupId, supabase } = await requireEditor()
 
     const { error } = await supabase.from('savings_goals').insert([
       {
@@ -73,7 +62,7 @@ export async function updateSavingsGoal(prevState: any, formData: FormData) {
   }
 
   try {
-    const { groupId, supabase } = await getUserGroupId()
+    const { groupId, supabase } = await requireEditor()
 
     const updates: Record<string, any> = {
       name,
@@ -105,7 +94,7 @@ export async function updateSavingsGoal(prevState: any, formData: FormData) {
 
 export async function deleteSavingsGoal(id: string) {
   try {
-    const { groupId, supabase } = await getUserGroupId()
+    const { groupId, supabase } = await requireEditor()
 
     const { error } = await supabase
       .from('savings_goals')
@@ -117,14 +106,14 @@ export async function deleteSavingsGoal(id: string) {
 
     revalidatePath('/dashboard/savings')
     return { success: true }
-  } catch {
-    return { error: 'No se pudo eliminar la meta.' }
+  } catch (error: any) {
+    return { error: error.message || 'No se pudo eliminar la meta.' }
   }
 }
 
 export async function completeSavingsGoal(id: string) {
   try {
-    const { groupId, supabase } = await getUserGroupId()
+    const { groupId, supabase } = await requireEditor()
 
     const { error } = await supabase
       .from('savings_goals')
@@ -136,14 +125,14 @@ export async function completeSavingsGoal(id: string) {
 
     revalidatePath('/dashboard/savings')
     return { success: true }
-  } catch {
-    return { error: 'No se pudo completar la meta.' }
+  } catch (error: any) {
+    return { error: error.message || 'No se pudo completar la meta.' }
   }
 }
 
 export async function archiveSavingsGoal(id: string) {
   try {
-    const { groupId, supabase } = await getUserGroupId()
+    const { groupId, supabase } = await requireEditor()
 
     const { error } = await supabase
       .from('savings_goals')
@@ -155,8 +144,8 @@ export async function archiveSavingsGoal(id: string) {
 
     revalidatePath('/dashboard/savings')
     return { success: true }
-  } catch {
-    return { error: 'No se pudo archivar la meta.' }
+  } catch (error: any) {
+    return { error: error.message || 'No se pudo archivar la meta.' }
   }
 }
 
@@ -171,7 +160,7 @@ export async function addContribution(prevState: any, formData: FormData) {
   }
 
   try {
-    const { groupId, supabase } = await getUserGroupId()
+    const { groupId, supabase } = await requireEditor()
 
     const { error } = await supabase.from('savings_contributions').insert([
       {
@@ -198,7 +187,7 @@ export async function addContribution(prevState: any, formData: FormData) {
 
 export async function deleteContribution(id: string) {
   try {
-    const { groupId, supabase } = await getUserGroupId()
+    const { groupId, supabase } = await requireEditor()
 
     const { error } = await supabase
       .from('savings_contributions')
@@ -210,7 +199,7 @@ export async function deleteContribution(id: string) {
 
     revalidatePath('/dashboard/savings')
     return { success: true }
-  } catch {
-    return { error: 'No se pudo eliminar el aporte.' }
+  } catch (error: any) {
+    return { error: error.message || 'No se pudo eliminar el aporte.' }
   }
 }

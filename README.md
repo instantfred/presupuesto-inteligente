@@ -24,6 +24,7 @@ Aplicacion web mobile-first para gestion de finanzas personales y familiares. Pe
 - Exportar movimientos a CSV
 - Metas de ahorro con proyeccion y tracking de aportes
 - Gestion de miembros del grupo familiar con roles
+- Permisos por rol aplicados en RLS: lector (solo lectura), editor (escribe movimientos, presupuestos, sobres y metas) y administrador (ademas ajustes y miembros)
 - Modo oscuro con persistencia
 - Notificaciones toast para feedback de acciones
 - Optimistic updates con rollback en caso de error
@@ -76,6 +77,8 @@ Los scripts estan en `supabase/migrations/`, numerados en orden de ejecucion:
 | `006_profiles_members.sql` | Tabla `profiles` sincronizada con auth.users via trigger, RPCs de gestion de miembros (`get_group_members`, `update_member_role`, `remove_group_member`) |
 | `007_budget_archive.sql` | Columna `archived` en budgets para ocultar presupuestos antiguos |
 | `008_envelope_notes.sql` | Columna `notes` en budget_envelopes para documentar el desglose del monto asignado |
+| `009_envelope_closed.sql` | Columnas `closed` y `closed_at` en budget_envelopes para cerrar sobres y fijar el veredicto de la meta |
+| `010_role_permissions.sql` | Permisos reales por rol: helpers `user_can_edit()` / `user_is_admin()`, politicas de escritura solo para admin/editor, ajustes y miembros solo para admin, RPC `ensure_user_membership()` |
 
 > **Nota:** Si necesitas la funcionalidad de invitar miembros por correo, debes crear manualmente el RPC `invite_user_by_email` en Supabase. Este busca un usuario registrado en `auth.users` por email y lo agrega al grupo familiar indicado.
 
@@ -162,7 +165,7 @@ public/
   register-sw.js        # Registro del Service Worker
   sw.js                 # Service Worker (network-first, cache fallback)
 supabase/
-  migrations/           # Scripts SQL numerados (001 a 007), ejecutar en orden
+  migrations/           # Scripts SQL numerados (001 a 010), ejecutar en orden
 vitest.config.ts        # Configuracion de Vitest
 ```
 

@@ -1,18 +1,7 @@
 'use server'
 
-import { createClient } from '@/utils/supabase/server'
 import { revalidatePath } from 'next/cache'
-
-async function getUserGroupId() {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) throw new Error('No autenticado')
-
-  const { data, error } = await supabase.rpc('ensure_user_group')
-
-  if (error || !data) throw new Error('No se pudo inicializar tu espacio personal.')
-  return { groupId: data, supabase }
-}
+import { requireEditor } from '@/utils/group-context'
 
 export async function createBudget(prevState: any, formData: FormData) {
   const name = formData.get('name') as string
@@ -25,7 +14,7 @@ export async function createBudget(prevState: any, formData: FormData) {
   }
 
   try {
-    const { groupId, supabase } = await getUserGroupId()
+    const { groupId, supabase } = await requireEditor()
 
     const { error } = await supabase.from('budgets').insert([
       {
@@ -60,7 +49,7 @@ export async function updateBudget(budgetId: string, name: string, frequency: st
   }
 
   try {
-    const { groupId, supabase } = await getUserGroupId()
+    const { groupId, supabase } = await requireEditor()
 
     const { error } = await supabase
       .from('budgets')
@@ -81,7 +70,7 @@ export async function updateBudget(budgetId: string, name: string, frequency: st
 
 export async function archiveBudget(budgetId: string) {
   try {
-    const { groupId, supabase } = await getUserGroupId()
+    const { groupId, supabase } = await requireEditor()
 
     const { error } = await supabase
       .from('budgets')
@@ -101,7 +90,7 @@ export async function archiveBudget(budgetId: string) {
 
 export async function unarchiveBudget(budgetId: string) {
   try {
-    const { groupId, supabase } = await getUserGroupId()
+    const { groupId, supabase } = await requireEditor()
 
     const { error } = await supabase
       .from('budgets')
@@ -125,7 +114,7 @@ export async function cloneBudget(sourceBudgetId: string, name: string, startDat
   }
 
   try {
-    const { groupId, supabase } = await getUserGroupId()
+    const { groupId, supabase } = await requireEditor()
 
     // Get the source budget to copy its frequency
     const { data: source } = await supabase
@@ -179,7 +168,7 @@ export async function cloneBudget(sourceBudgetId: string, name: string, startDat
 
 export async function deleteBudget(budgetId: string) {
   try {
-    const { groupId, supabase } = await getUserGroupId()
+    const { groupId, supabase } = await requireEditor()
 
     const { error } = await supabase
       .from('budgets')

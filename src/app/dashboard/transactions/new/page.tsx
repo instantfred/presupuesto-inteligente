@@ -9,6 +9,8 @@ import { Label } from '@/components/ui/label'
 import { createTransaction } from '@/app/actions/transactions'
 import Link from 'next/link'
 import { PageSkeleton } from '@/components/skeletons'
+import { ReadOnlyNotice } from '@/components/read-only-notice'
+import { useMyRole } from '@/hooks/use-my-role'
 import { todayLocal } from '@/utils/date'
 
 export default function NewTransactionPage() {
@@ -17,6 +19,7 @@ export default function NewTransactionPage() {
   const [categories, setCategories] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [clientError, setClientError] = useState<string | null>(null)
+  const { canEdit, loading: roleLoading } = useMyRole()
 
   const [selectedType, setSelectedType] = useState('expense')
   const [selectedMainCategory, setSelectedMainCategory] = useState('')
@@ -63,8 +66,12 @@ export default function NewTransactionPage() {
     }
   }, [selectedMainCategory, categories])
 
-  if (loading) {
+  if (loading || roleLoading) {
     return <PageSkeleton />
+  }
+
+  if (!canEdit) {
+    return <ReadOnlyNotice backHref="/dashboard/transactions" backLabel="Volver a movimientos" />
   }
 
   if (budgets.length === 0) {

@@ -2,6 +2,7 @@ import { createClient } from '@/utils/supabase/server'
 import { redirect } from 'next/navigation'
 import { SettingsForm } from './SettingsForm'
 import { MembersCard } from './MembersCard'
+import { isGroupAdmin, type Role } from '@/utils/roles'
 
 export default async function SettingsPage() {
   const supabase = await createClient()
@@ -23,7 +24,7 @@ export default async function SettingsPage() {
   const groupName = currentGroup?.name || 'Mi grupo'
   const initialCurrency = currentGroup?.currency || 'USD'
   const initialDecimals = currentGroup?.decimals ?? 2
-  const role = membersInfo?.role || 'viewer'
+  const role = (membersInfo?.role || 'viewer') as Role
 
   // Get members with profile info
   let members: any[] = []
@@ -38,7 +39,11 @@ export default async function SettingsPage() {
     <div className="space-y-6">
       <h2 className="text-2xl font-bold tracking-tight">Configuración</h2>
 
-      <SettingsForm initialCurrency={initialCurrency} initialDecimals={initialDecimals} />
+      <SettingsForm
+        initialCurrency={initialCurrency}
+        initialDecimals={initialDecimals}
+        canEdit={isGroupAdmin(role)}
+      />
 
       <MembersCard
         groupId={groupId}

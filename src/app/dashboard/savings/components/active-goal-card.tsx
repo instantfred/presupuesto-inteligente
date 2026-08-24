@@ -51,6 +51,7 @@ type ActiveGoalCardProps = {
   onDeleteContribution: (id: string) => void
   currency: string
   decimals: number
+  canEdit: boolean
 }
 
 export function ActiveGoalCard({
@@ -69,6 +70,7 @@ export function ActiveGoalCard({
   onDeleteContribution,
   currency,
   decimals,
+  canEdit,
 }: ActiveGoalCardProps) {
   const target = parseAmount(goal.target_amount)
   const saved = contributions
@@ -101,6 +103,7 @@ export function ActiveGoalCard({
               {goal.deadline && ` — Fecha: ${goal.deadline}`}
             </p>
           </div>
+          {canEdit && (
           <div className="flex items-center gap-1 shrink-0 ml-2">
             <Button variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={() => onEdit(goal)}>
               <Edit2 className="w-3.5 h-3.5" />
@@ -109,6 +112,7 @@ export function ActiveGoalCard({
               <Trash2 className="w-3.5 h-3.5" />
             </Button>
           </div>
+          )}
         </div>
 
         {/* Progress bar */}
@@ -131,16 +135,18 @@ export function ActiveGoalCard({
 
         {/* Actions */}
         <div className="flex items-center gap-2 flex-wrap">
-          <Button
-            size="sm"
-            variant="outline"
-            className="h-7 text-xs gap-1"
-            onClick={() => onToggleContribForm(isContribForm ? null : goal.id)}
-          >
-            <Plus className="w-3 h-3" />
-            Agregar aporte
-          </Button>
-          {percentage >= 100 && (
+          {canEdit && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 text-xs gap-1"
+              onClick={() => onToggleContribForm(isContribForm ? null : goal.id)}
+            >
+              <Plus className="w-3 h-3" />
+              Agregar aporte
+            </Button>
+          )}
+          {canEdit && percentage >= 100 && (
             <Button
               size="sm"
               className="h-7 text-xs gap-1 bg-emerald-600 hover:bg-emerald-700 text-white"
@@ -201,14 +207,16 @@ export function ActiveGoalCard({
                   <span className="font-medium tabular-nums">{formatCurrency(parseAmount(c.amount), currency, decimals)}</span>
                   {c.note && <span className="text-muted-foreground truncate max-w-[120px]">{c.note}</span>}
                 </div>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-6 w-6 p-0 opacity-0 group-hover:opacity-100 text-destructive hover:text-destructive"
-                  onClick={() => onDeleteContribution(c.id)}
-                >
-                  <Trash2 className="w-3 h-3" />
-                </Button>
+                {canEdit && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-6 w-6 p-0 opacity-0 group-hover:opacity-100 text-destructive hover:text-destructive"
+                    onClick={() => onDeleteContribution(c.id)}
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </Button>
+                )}
               </div>
             ))}
           </div>
