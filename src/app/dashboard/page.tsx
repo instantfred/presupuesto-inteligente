@@ -14,9 +14,10 @@ import { withTimeout, TimeoutError } from '@/utils/with-timeout'
 import { upsertEnvelope, deleteEnvelope, setEnvelopeClosed } from '@/app/actions/envelopes'
 import { useConfirm } from '@/components/confirm-dialog'
 import { DashboardSkeleton } from '@/components/skeletons'
-import { daysFromToday } from '@/utils/date'
 import { useMyRole } from '@/hooks/use-my-role'
 import { useTransactionsChanged } from '@/hooks/use-transactions-changed'
+import { buildMonthlySeries, monthlyRangeStart } from '@/utils/monthly-chart'
+import { daysFromToday, parseDateString, todayLocal } from '@/utils/date'
 
 type Category = {
   id: string
@@ -35,6 +36,8 @@ type Envelope = {
   closed?: boolean
   closed_at?: string | null
 }
+
+const TREND_MONTHS = 6
 
 export default function DashboardPage() {
   const [loading, setLoading] = useState(true)
@@ -123,53 +126,15 @@ export default function DashboardPage() {
         setEnvelopes([])
       }
 
-      // Load last 6 months of transactions for trend chart
-      const sixMonthsAgo = new Date()
-      sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 5)
-      const startDate = `${sixMonthsAgo.getFullYear()}-${String(sixMonthsAgo.getMonth() + 1).padStart(2, '0')}-01`
+      // Tendencia de los últimos 6 meses: Postgres devuelve un total por mes
+      // en vez de todas las transacciones del período
+      const reference = parseDateString(todayLocal())
+      const { data: totals } = await supabase.rpc('monthly_totals', {
+        p_group_id: groupId,
+        p_from: monthlyRangeStart(reference, TREND_MONTHS),
+      })
 
-      const { data: allTx } = await supabase
-        .from('transactions')
-        .select('amount, type, date')
-        .eq('group_id', groupId)
-        .gte('date', startDate)
-        .order('date')
-
-      if (allTx && allTx.length > 0) {
-        const MONTHS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
-        const grouped: Record<string, { ingresos: number; gastos: number }> = {}
-
-        // Pre-fill last 6 months so we always show them
-        for (let i = 5; i >= 0; i--) {
-          const d = new Date()
-          d.setMonth(d.getMonth() - i)
-          const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
-          grouped[key] = { ingresos: 0, gastos: 0 }
-        }
-
-        allTx.forEach(t => {
-          const key = t.date.substring(0, 7) // YYYY-MM
-          if (!grouped[key]) grouped[key] = { ingresos: 0, gastos: 0 }
-          const amt = parseAmount(t.amount)
-          if (t.type === 'income') grouped[key].ingresos += amt
-          else if (t.type === 'expense') grouped[key].gastos += amt
-        })
-
-        const chartData = Object.entries(grouped)
-          .sort(([a], [b]) => a.localeCompare(b))
-          .map(([key, vals]) => {
-            const [y, m] = key.split('-')
-            return {
-              month: `${MONTHS[parseInt(m) - 1]} ${y.slice(2)}`,
-              ingresos: vals.ingresos,
-              gastos: vals.gastos,
-            }
-          })
-
-        setMonthlyData(chartData)
-      } else {
-        setMonthlyData([])
-      }
+      setMonthlyData(buildMonthlySeries(totals || [], reference, TREND_MONTHS))
       })())
     } catch (e) {
       setLoadError(e instanceof TimeoutError

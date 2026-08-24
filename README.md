@@ -82,6 +82,7 @@ Los scripts estan en `supabase/migrations/`, numerados en orden de ejecucion:
 | `010_role_permissions.sql` | Permisos reales por rol: helpers `user_can_edit()` / `user_is_admin()`, politicas de escritura solo para admin/editor, ajustes y miembros solo para admin, RPC `ensure_user_membership()` |
 | `011_transactions_search.sql` | Indices en transactions y RPC `search_transactions()`: filtra y pagina en Postgres y devuelve el conteo y los totales del set filtrado completo |
 | `012_frequent_categories.sql` | RPC `frequent_expense_categories()`: categorias de gasto mas usadas, para los chips de la captura rapida |
+| `013_monthly_totals.sql` | RPC `monthly_totals()`: totales por mes para el grafico de tendencia, en vez de bajar todas las transacciones al cliente |
 
 > **Nota:** Si necesitas la funcionalidad de invitar miembros por correo, debes crear manualmente el RPC `invite_user_by_email` en Supabase. Este busca un usuario registrado en `auth.users` por email y lo agrega al grupo familiar indicado.
 
@@ -168,7 +169,7 @@ public/
   register-sw.js        # Registro del Service Worker
   sw.js                 # Service Worker (network-first, cache fallback)
 supabase/
-  migrations/           # Scripts SQL numerados (001 a 012), ejecutar en orden
+  migrations/           # Scripts SQL numerados (001 a 013), ejecutar en orden
 vitest.config.ts        # Configuracion de Vitest
 ```
 
