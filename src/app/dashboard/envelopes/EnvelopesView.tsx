@@ -12,6 +12,7 @@ import { formatCurrency, parseAmount } from '@/utils/currency'
 import { withTimeout, TimeoutError } from '@/utils/with-timeout'
 import { Calendar, Trash2, AlertTriangle, CheckCircle2, Wallet, Lock, Unlock, FileText, ChevronDown } from 'lucide-react'
 import { useConfirm } from '@/components/confirm-dialog'
+import { useToast } from '@/components/toast'
 import { PageSkeleton } from '@/components/skeletons'
 import { useMyRole } from '@/hooks/use-my-role'
 import { PaceCard } from '@/components/pace-card'
@@ -66,6 +67,7 @@ export function EnvelopesView() {
   const [totalIncome, setTotalIncome] = useState(0)
   const [loadError, setLoadError] = useState<string | null>(null)
   const confirm = useConfirm()
+  const { toast } = useToast()
 
   async function loadData() {
     try {
@@ -180,13 +182,20 @@ export function EnvelopesView() {
     setSavingId(null)
   }
 
-  async function handleToggleClosed(envelopeId: string, closed: boolean) {
+  async function handleToggleClosed(envelopeId: string, closed: boolean, goalMet = false) {
     if (!budget) return
     // Optimistic
     const prevEnvelopes = envelopes
     setEnvelopes(prev => prev.map(e => e.id === envelopeId ? { ...e, closed } : e))
     const result = await setEnvelopeClosed(envelopeId, budget.id, closed)
-    if (result.error) setEnvelopes(prevEnvelopes)
+    if (result.error) {
+      setEnvelopes(prevEnvelopes)
+      toast(result.error, 'error')
+      return
+    }
+    // Terminar un sobre dentro de lo asignado es de las pocas buenas noticias
+    // que da la app sola; hasta ahora pasaba en silencio.
+    if (closed && goalMet) toast('¡Sobre cumplido! Cerraste dentro de lo asignado', 'celebrate')
   }
 
   async function handleDeleteEnvelope(envelopeId: string) {
@@ -597,7 +606,7 @@ export function EnvelopesView() {
                                   size="sm"
                                   variant="ghost"
                                   className="h-8 text-xs"
-                                  onClick={() => handleToggleClosed(envelope.id, true)}
+                                  onClick={() => handleToggleClosed(envelope.id, true, available >= -0.005)}
                                 >
                                   <Lock className="w-3 h-3 mr-1" /> Terminar
                                 </Button>

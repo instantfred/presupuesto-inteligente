@@ -178,7 +178,7 @@ export default function BudgetsPage() {
     const isLoading = actionLoading === budget.id
     return (
       <li className={`group animate-fade-in ${archived ? 'opacity-60' : ''}`}>
-        <div className="flex items-center gap-2 p-3.5 rounded-xl border border-border/60 hover:border-border hover:bg-secondary/50 transition-all">
+        <div className="flex items-center gap-2 p-3.5 rounded-xl border border-border/60 hover:border-border hover:bg-secondary/50 pressable">
           <Link href={`/dashboard/envelopes?budget=${budget.id}`} className="flex-1 min-w-0">
             <span className="font-medium text-sm">{budget.name}</span>
             <span className="flex items-center text-xs text-muted-foreground mt-0.5">

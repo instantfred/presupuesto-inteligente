@@ -187,7 +187,7 @@ export default function SavingsPage() {
     setGoals(prev => prev.map(g => g.id === goal.id ? { ...g, status: 'completed' } : g))
     const result = await completeSavingsGoal(goal.id)
     if (result.error) { setGoals(prevGoals); toast(result.error, 'error') }
-    else toast('Meta completada')
+    else toast('¡Meta completada! Llegaste al objetivo', 'celebrate')
   }
 
   async function handleArchive(goal: Goal) {

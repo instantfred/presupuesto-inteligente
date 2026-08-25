@@ -353,7 +353,7 @@ export default function DashboardPage() {
                     <button
                       key={b.id}
                       onClick={() => switchBudget(b.id)}
-                      className={`w-full text-left px-4 py-3 hover:bg-secondary/80 transition-colors ${
+                      className={`w-full text-left px-4 py-3 hover:bg-secondary/80 pressable ${
                         b.id === activeBudget.id ? 'bg-secondary font-medium' : ''
                       }`}
                     >

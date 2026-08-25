@@ -491,7 +491,7 @@ export default function TransactionsPage() {
                 return (
                   <div
                     key={t.id}
-                    className={`group grid grid-cols-[auto_1fr_auto] sm:grid-cols-[auto_1fr_120px_100px_80px] gap-3 items-center px-4 py-2.5 border-b border-border/30 hover:bg-secondary/60 transition-colors ${deletingIds.has(t.id) ? 'animate-fade-out' : 'animate-fade-in'}`}
+                    className={`group grid grid-cols-[auto_1fr_auto] sm:grid-cols-[auto_1fr_120px_100px_80px] gap-3 items-center px-4 py-2.5 border-b border-border/30 hover:bg-secondary/60 pressable ${deletingIds.has(t.id) ? 'animate-fade-out' : 'animate-fade-in'}`}
                   >
                     <CategoryChip
                       icon={t.categories?.icon ?? null}

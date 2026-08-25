@@ -82,7 +82,7 @@ export function DashboardNav() {
             <Link
               key={link.href}
               href={link.href}
-              className={`flex flex-col items-center justify-center w-full h-full transition-colors ${
+              className={`flex flex-col items-center justify-center w-full h-full pressable ${
                 active ? 'text-brand-foreground' : 'text-muted-foreground/60'
               }`}
             >
@@ -108,7 +108,7 @@ export function DashboardNav() {
         {/* More menu trigger */}
         <button
           onClick={() => setMoreOpen(true)}
-          className={`flex flex-col items-center justify-center w-full h-full transition-colors ${
+          className={`flex flex-col items-center justify-center w-full h-full pressable ${
             secondaryLinks.some(l => isActive(l.href)) ? 'text-brand-foreground' : 'text-muted-foreground/60'
           }`}
         >
@@ -134,7 +134,7 @@ export function DashboardNav() {
                   key={link.href}
                   href={link.href}
                   onClick={() => setMoreOpen(false)}
-                  className={`flex items-center gap-3 p-3.5 rounded-xl transition-colors ${
+                  className={`flex items-center gap-3 p-3.5 rounded-xl pressable ${
                     active ? 'bg-brand-soft text-brand-foreground font-medium' : 'text-muted-foreground hover:bg-secondary/50'
                   }`}
                 >

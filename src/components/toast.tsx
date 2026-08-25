@@ -1,9 +1,9 @@
 'use client'
 
 import { createContext, useCallback, useContext, useState } from 'react'
-import { CheckCircle, AlertTriangle, X } from 'lucide-react'
+import { CheckCircle, AlertTriangle, X, PartyPopper } from 'lucide-react'
 
-type ToastType = 'success' | 'error'
+type ToastType = 'success' | 'error' | 'celebrate'
 
 type Toast = {
   id: number
@@ -22,6 +22,48 @@ export function useToast() {
 }
 
 let nextId = 0
+
+const STYLES: Record<ToastType, string> = {
+  success: 'surface-positive',
+  celebrate: 'surface-positive',
+  error: 'surface-danger',
+}
+
+// Ángulos y distancias fijos: con Math.random() cada render daría un resultado
+// distinto y la animación parpadearía.
+const SPARKS = [
+  { x: -16, y: -18, color: 'var(--brand)' },
+  { x: 15, y: -20, color: 'var(--caution)' },
+  { x: -20, y: 6, color: 'var(--positive)' },
+  { x: 20, y: 8, color: 'var(--brand)' },
+  { x: -9, y: 20, color: 'var(--caution)' },
+  { x: 10, y: 19, color: 'var(--positive)' },
+]
+
+function ToastIcon({ type }: { type: ToastType }) {
+  if (type === 'error') return <AlertTriangle className="w-4 h-4 shrink-0" />
+  if (type === 'success') return <CheckCircle className="w-4 h-4 shrink-0" />
+
+  return (
+    <span className="relative flex w-4 h-4 shrink-0 items-center justify-center">
+      <span className="absolute inset-0 rounded-full border border-current celebrate-ring" />
+      {SPARKS.map((s, i) => (
+        <span
+          key={i}
+          aria-hidden="true"
+          className="absolute h-1 w-1 rounded-full celebrate-spark"
+          style={{
+            backgroundColor: s.color,
+            ['--spark-x' as string]: `${s.x}px`,
+            ['--spark-y' as string]: `${s.y}px`,
+            animationDelay: `${i * 25}ms`,
+          }}
+        />
+      ))}
+      <PartyPopper className="w-4 h-4 celebrate-pop" />
+    </span>
+  )
+}
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([])
@@ -47,16 +89,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           {toasts.map(t => (
             <div
               key={t.id}
-              className={`flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg border text-sm font-medium animate-fade-in ${
-                t.type === 'success'
-                  ? 'surface-positive'
-                  : 'surface-danger'
-              }`}
+              className={`flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg border text-sm font-medium animate-fade-in ${STYLES[t.type]}`}
             >
-              {t.type === 'success'
-                ? <CheckCircle className="w-4 h-4 shrink-0" />
-                : <AlertTriangle className="w-4 h-4 shrink-0" />
-              }
+              <ToastIcon type={t.type} />
               <span className="flex-1">{t.message}</span>
               <button onClick={() => dismiss(t.id)} className="shrink-0 opacity-50 hover:opacity-100 transition-opacity">
                 <X className="w-3.5 h-3.5" />
