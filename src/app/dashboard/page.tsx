@@ -15,6 +15,7 @@ import { useMyRole } from '@/hooks/use-my-role'
 import { useTransactionsChanged } from '@/hooks/use-transactions-changed'
 import { buildMonthlySeries, monthlyRangeStart } from '@/utils/monthly-chart'
 import { PaceCard } from '@/components/pace-card'
+import { ChartTooltip } from '@/components/chart-tooltip'
 import { periodPace } from '@/utils/pace'
 import { pickTightEnvelopes } from '@/utils/tight-envelopes'
 import { daysFromToday, parseDateString, todayLocal } from '@/utils/date'
@@ -428,10 +429,17 @@ export default function DashboardPage() {
                         dataKey="value"
                       >
                         {pieData.map((entry, index) => (
-                          <Cell key={`cell-${index}`} fill={entry.color} />
+                          <Cell
+                            key={`cell-${index}`}
+                            fill={entry.color}
+                            stroke="var(--card)"
+                            strokeWidth={2}
+                          />
                         ))}
                       </Pie>
-                      <Tooltip formatter={(value: any) => formatCurrency(value, currency, decimals)} />
+                      <Tooltip
+                        content={<ChartTooltip format={(v) => formatCurrency(v, currency, decimals)} />}
+                      />
                     </PieChart>
                   </ResponsiveContainer>
                 </CardContent>
@@ -447,15 +455,25 @@ export default function DashboardPage() {
                 <CardContent className="h-[220px]">
                   <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
                     <BarChart data={monthlyData} margin={{ top: 5, right: 5, left: -15, bottom: 0 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+                      <defs>
+                        <linearGradient id="barIngresos" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="var(--positive)" stopOpacity={1} />
+                          <stop offset="100%" stopColor="var(--positive)" stopOpacity={0.45} />
+                        </linearGradient>
+                        <linearGradient id="barGastos" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="var(--danger)" stopOpacity={1} />
+                          <stop offset="100%" stopColor="var(--danger)" stopOpacity={0.45} />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--foreground)" strokeOpacity={0.1} vertical={false} />
                       <XAxis
                         dataKey="month"
-                        tick={{ fontSize: 11 }}
+                        tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }}
                         tickLine={false}
                         axisLine={false}
                       />
                       <YAxis
-                        tick={{ fontSize: 11 }}
+                        tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }}
                         tickLine={false}
                         axisLine={false}
                         tickFormatter={(v) => {
@@ -465,16 +483,21 @@ export default function DashboardPage() {
                         }}
                       />
                       <Tooltip
-                        formatter={(value: any) => formatCurrency(value, currency, decimals)}
-                        contentStyle={{ fontSize: '12px', borderRadius: '8px' }}
+                        cursor={{ fill: 'var(--foreground)', fillOpacity: 0.05 }}
+                        content={
+                          <ChartTooltip
+                            format={(v) => formatCurrency(v, currency, decimals)}
+                            colors={{ ingresos: 'var(--positive)', gastos: 'var(--danger)' }}
+                          />
+                        }
                       />
                       <Legend
                         iconType="circle"
                         iconSize={8}
-                        wrapperStyle={{ fontSize: '12px' }}
+                        wrapperStyle={{ fontSize: '12px', color: 'var(--muted-foreground)' }}
                       />
-                      <Bar dataKey="ingresos" name="Ingresos" fill="#10b981" radius={[3, 3, 0, 0]} />
-                      <Bar dataKey="gastos" name="Gastos" fill="#ef4444" radius={[3, 3, 0, 0]} />
+                      <Bar dataKey="ingresos" name="Ingresos" fill="url(#barIngresos)" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="gastos" name="Gastos" fill="url(#barGastos)" radius={[4, 4, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </CardContent>
