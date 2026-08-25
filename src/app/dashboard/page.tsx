@@ -19,6 +19,7 @@ import { ChartTooltip } from '@/components/chart-tooltip'
 import { periodPace } from '@/utils/pace'
 import { pickTightEnvelopes } from '@/utils/tight-envelopes'
 import { daysFromToday, parseDateString, todayLocal } from '@/utils/date'
+import { useCountUp } from '@/hooks/use-count-up'
 
 type Category = {
   id: string
@@ -203,6 +204,13 @@ export default function DashboardPage() {
     }
   }, [envelopes, transactions, totalIncome])
 
+  // El encabezado arranca en cero y sube: da un segundo de contexto antes de
+  // que el número quede quieto, y avisa que la cifra se acaba de recalcular.
+  const safeToSpendShown = useCountUp(safeToSpend)
+  const availableBalanceShown = useCountUp(availableBalance)
+  const totalIncomeShown = useCountUp(totalIncome)
+  const totalExpenseShown = useCountUp(totalExpense)
+
   // Marca de "dónde deberías ir" en cada barra de sobre
   const paceFraction = activeBudget
     ? periodPace(activeBudget.start_date, activeBudget.end_date)?.elapsedFraction ?? null
@@ -377,22 +385,22 @@ export default function DashboardPage() {
             <div className="relative">
               <p className="text-xs text-zinc-400 font-medium uppercase tracking-widest mb-1">Límite Diario Seguro</p>
               <div className="flex items-baseline gap-2">
-                <h2 className="text-4xl sm:text-5xl font-bold amount">{formatCurrency(safeToSpend, currency, decimals)}</h2>
+                <h2 className="text-4xl sm:text-5xl font-bold amount">{formatCurrency(safeToSpendShown, currency, decimals)}</h2>
                 <span className="text-zinc-500 text-sm font-medium">/ día</span>
               </div>
 
               <div className="mt-6 grid grid-cols-3 gap-4 pt-4 border-t border-white/10">
                 <div>
                   <p className="text-[11px] text-zinc-500 uppercase tracking-wider mb-0.5">Balance</p>
-                  <p className="text-base font-semibold amount">{formatCurrency(availableBalance, currency, decimals)}</p>
+                  <p className="text-base font-semibold amount">{formatCurrency(availableBalanceShown, currency, decimals)}</p>
                 </div>
                 <div>
                   <p className="text-[11px] text-emerald-400/80 uppercase tracking-wider mb-0.5">Ingresos</p>
-                  <p className="text-base font-semibold amount">{formatCurrency(totalIncome, currency, decimals)}</p>
+                  <p className="text-base font-semibold amount">{formatCurrency(totalIncomeShown, currency, decimals)}</p>
                 </div>
                 <div>
                   <p className="text-[11px] text-red-400/80 uppercase tracking-wider mb-0.5">Gastos</p>
-                  <p className="text-base font-semibold amount">{formatCurrency(totalExpense, currency, decimals)}</p>
+                  <p className="text-base font-semibold amount">{formatCurrency(totalExpenseShown, currency, decimals)}</p>
                 </div>
               </div>
             </div>
