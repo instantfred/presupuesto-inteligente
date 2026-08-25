@@ -74,7 +74,7 @@ export default function RegisterPage() {
 
         <p className="text-center text-sm text-muted-foreground">
           ¿Ya tienes cuenta?{' '}
-          <Link href="/login" className="text-foreground font-medium hover:underline underline-offset-4">
+          <Link href="/login" className="text-brand-foreground font-medium hover:underline underline-offset-4">
             Inicia sesión
           </Link>
         </p>

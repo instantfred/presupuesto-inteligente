@@ -209,7 +209,7 @@ export function EnvelopesView() {
     return (
       <div className="flex flex-col items-center justify-center py-20 px-4 text-center">
         <p className="text-sm text-muted-foreground mb-4">{loadError}</p>
-        <button onClick={() => { setLoading(true); loadData() }} className="text-sm font-medium underline underline-offset-4 hover:text-foreground transition-colors">
+        <button onClick={() => { setLoading(true); loadData() }} className="text-sm font-medium text-brand-foreground underline underline-offset-4 transition-colors">
           Intentar de nuevo
         </button>
       </div>
@@ -361,7 +361,7 @@ export function EnvelopesView() {
           <span>
             No hay ingresos registrados en este período.{' '}
             {canEdit && (
-              <><Link href="/dashboard/transactions/new" className="underline font-medium">Registra un ingreso</Link> para empezar a asignar sobres.</>
+              <><Link href="/dashboard/transactions/new" className="text-brand-foreground underline underline-offset-4 font-medium">Registra un ingreso</Link> para empezar a asignar sobres.</>
             )}
           </span>
         </div>

@@ -290,7 +290,7 @@ export default function DashboardPage() {
           <AlertTriangle className="h-6 w-6 text-destructive" />
         </div>
         <p className="text-sm text-muted-foreground mb-4">{loadError}</p>
-        <button onClick={() => { setLoading(true); loadData() }} className="text-sm font-medium underline underline-offset-4 hover:text-foreground transition-colors">
+        <button onClick={() => { setLoading(true); loadData() }} className="text-sm font-medium text-brand-foreground underline underline-offset-4 transition-colors">
           Intentar de nuevo
         </button>
       </div>
@@ -457,8 +457,8 @@ export default function DashboardPage() {
                     <BarChart data={monthlyData} margin={{ top: 5, right: 5, left: -15, bottom: 0 }}>
                       <defs>
                         <linearGradient id="barIngresos" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor="var(--positive)" stopOpacity={1} />
-                          <stop offset="100%" stopColor="var(--positive)" stopOpacity={0.45} />
+                          <stop offset="0%" stopColor="var(--brand)" stopOpacity={1} />
+                          <stop offset="100%" stopColor="var(--brand)" stopOpacity={0.45} />
                         </linearGradient>
                         <linearGradient id="barGastos" x1="0" y1="0" x2="0" y2="1">
                           <stop offset="0%" stopColor="var(--danger)" stopOpacity={1} />
@@ -487,7 +487,7 @@ export default function DashboardPage() {
                         content={
                           <ChartTooltip
                             format={(v) => formatCurrency(v, currency, decimals)}
-                            colors={{ ingresos: 'var(--positive)', gastos: 'var(--danger)' }}
+                            colors={{ ingresos: 'var(--brand)', gastos: 'var(--danger)' }}
                           />
                         }
                       />

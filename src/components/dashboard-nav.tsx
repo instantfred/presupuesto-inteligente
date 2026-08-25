@@ -83,7 +83,7 @@ export function DashboardNav() {
               key={link.href}
               href={link.href}
               className={`flex flex-col items-center justify-center w-full h-full transition-colors ${
-                active ? 'text-foreground' : 'text-muted-foreground/60'
+                active ? 'text-brand-foreground' : 'text-muted-foreground/60'
               }`}
             >
               <Icon className={`h-5 w-5 mb-0.5 ${active ? 'stroke-[2.5]' : ''}`} />
@@ -109,7 +109,7 @@ export function DashboardNav() {
         <button
           onClick={() => setMoreOpen(true)}
           className={`flex flex-col items-center justify-center w-full h-full transition-colors ${
-            secondaryLinks.some(l => isActive(l.href)) ? 'text-foreground' : 'text-muted-foreground/60'
+            secondaryLinks.some(l => isActive(l.href)) ? 'text-brand-foreground' : 'text-muted-foreground/60'
           }`}
         >
           <MoreHorizontal className="h-5 w-5 mb-0.5" />
@@ -135,7 +135,7 @@ export function DashboardNav() {
                   href={link.href}
                   onClick={() => setMoreOpen(false)}
                   className={`flex items-center gap-3 p-3.5 rounded-xl transition-colors ${
-                    active ? 'bg-secondary text-foreground font-medium' : 'text-muted-foreground hover:bg-secondary/50'
+                    active ? 'bg-brand-soft text-brand-foreground font-medium' : 'text-muted-foreground hover:bg-secondary/50'
                   }`}
                 >
                   <Icon className="h-5 w-5" />
@@ -198,7 +198,7 @@ export function DashboardNav() {
                   href={link.href}
                   className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-all ${
                     active
-                      ? 'bg-foreground text-background font-medium shadow-sm'
+                      ? 'bg-brand-soft text-brand-foreground font-semibold'
                       : 'text-muted-foreground hover:text-foreground hover:bg-secondary'
                   }`}
                 >

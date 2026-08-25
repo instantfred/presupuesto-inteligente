@@ -69,7 +69,7 @@ export default function LoginPage() {
               <Label htmlFor="password">Contraseña</Label>
               <Link
                 href="/forgot-password"
-                className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+                className="text-xs text-brand-foreground hover:underline underline-offset-4 transition-colors"
               >
                 ¿Olvidaste tu contraseña?
               </Link>
@@ -88,7 +88,7 @@ export default function LoginPage() {
 
         <p className="text-center text-sm text-muted-foreground">
           ¿No tienes cuenta?{' '}
-          <Link href="/register" className="text-foreground font-medium hover:underline underline-offset-4">
+          <Link href="/register" className="text-brand-foreground font-medium hover:underline underline-offset-4">
             Regístrate
           </Link>
         </p>

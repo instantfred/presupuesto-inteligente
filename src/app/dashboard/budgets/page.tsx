@@ -265,7 +265,7 @@ export default function BudgetsPage() {
           <Calendar className="h-6 w-6 text-destructive" />
         </div>
         <p className="text-sm text-muted-foreground mb-4">{loadError}</p>
-        <button onClick={() => { setLoading(true); loadBudgets() }} className="text-sm font-medium underline underline-offset-4 hover:text-foreground transition-colors">
+        <button onClick={() => { setLoading(true); loadBudgets() }} className="text-sm font-medium text-brand-foreground underline underline-offset-4 transition-colors">
           Intentar de nuevo
         </button>
       </div>
