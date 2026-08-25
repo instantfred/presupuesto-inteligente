@@ -17,6 +17,8 @@ import { DashboardSkeleton } from '@/components/skeletons'
 import { useMyRole } from '@/hooks/use-my-role'
 import { useTransactionsChanged } from '@/hooks/use-transactions-changed'
 import { buildMonthlySeries, monthlyRangeStart } from '@/utils/monthly-chart'
+import { PaceCard } from '@/components/pace-card'
+import { periodPace } from '@/utils/pace'
 import { daysFromToday, parseDateString, todayLocal } from '@/utils/date'
 
 type Category = {
@@ -225,7 +227,7 @@ export default function DashboardPage() {
   }, [transactions, activeBudget])
 
   // Envelope calculations
-  const { expenseSubcategories, expenseParents, envelopeMap, totalAssigned, unassigned, spentByCategory } = useMemo(() => {
+  const { expenseSubcategories, expenseParents, envelopeMap, totalAssigned, assignedSpent, unassigned, spentByCategory } = useMemo(() => {
     const subs = categories.filter(c => c.type === 'expense' && c.parent_id !== null)
     const parents = categories.filter(c => c.type === 'expense' && c.parent_id === null)
     const envMap = new Map(envelopes.map(e => [e.category_id, e]))
@@ -240,11 +242,19 @@ export default function DashboardPage() {
       }
     })
 
+    // Sólo el gasto de categorías con sobre: comparar todo el gasto contra lo
+    // asignado mezclaría lo que nunca se presupuestó.
+    const assignedSpent = envelopes.reduce(
+      (sum, e) => sum + (spent[e.category_id] || 0),
+      0
+    )
+
     return {
       expenseSubcategories: subs,
       expenseParents: parents,
       envelopeMap: envMap,
       totalAssigned: assigned,
+      assignedSpent,
       unassigned: totalIncome - assigned,
       spentByCategory: spent,
     }
@@ -253,6 +263,11 @@ export default function DashboardPage() {
   function getSpent(categoryId: string) {
     return spentByCategory[categoryId] || 0
   }
+
+  // Marca de "dónde deberías ir" en cada barra de sobre
+  const paceFraction = activeBudget
+    ? periodPace(activeBudget.start_date, activeBudget.end_date)?.elapsedFraction ?? null
+    : null
 
   const pieData = useMemo(() => {
     const byCategory = transactions
@@ -422,6 +437,16 @@ export default function DashboardPage() {
               </div>
             </div>
           </div>
+
+          {/* Ritmo del período */}
+          <PaceCard
+            startDate={activeBudget.start_date}
+            endDate={activeBudget.end_date}
+            spent={assignedSpent}
+            assigned={totalAssigned}
+            currency={currency}
+            decimals={decimals}
+          />
 
           {/* Charts */}
           <div className="grid md:grid-cols-2 gap-6">
@@ -712,11 +737,21 @@ export default function DashboardPage() {
 
                             {envelope && assigned > 0 && (
                               <div className="space-y-1">
-                                <div className={`h-1.5 bg-zinc-100 dark:bg-zinc-800 rounded-full overflow-hidden ${(isMet || goalMet) ? 'ring-2 ring-blue-500/30' : ''} ${(isOver || (isClosed && !goalMet)) ? 'ring-2 ring-red-500/30' : ''}`}>
-                                  <div
-                                    className={`h-full rounded-full transition-all ${barColor} ${barPulse ? 'animate-pulse' : ''}`}
-                                    style={{ width: `${Math.min(percentage, 100)}%` }}
-                                  />
+                                <div className="relative">
+                                  <div className={`h-1.5 bg-zinc-100 dark:bg-zinc-800 rounded-full overflow-hidden ${(isMet || goalMet) ? 'ring-2 ring-blue-500/30' : ''} ${(isOver || (isClosed && !goalMet)) ? 'ring-2 ring-red-500/30' : ''}`}>
+                                    <div
+                                      className={`h-full rounded-full transition-all ${barColor} ${barPulse ? 'animate-pulse' : ''}`}
+                                      style={{ width: `${Math.min(percentage, 100)}%` }}
+                                    />
+                                  </div>
+                                  {/* Dónde debería ir el gasto según el día del período */}
+                                  {paceFraction !== null && !isClosed && (
+                                    <span
+                                      className="absolute -top-1 -bottom-1 w-0.5 bg-foreground/50 rounded-full"
+                                      style={{ left: `calc(${Math.min(paceFraction * 100, 100)}% - 1px)` }}
+                                      title={`Ritmo del período: ${Math.round(paceFraction * 100)}%`}
+                                    />
+                                  )}
                                 </div>
                                 <div className="flex justify-between text-xs text-muted-foreground">
                                   <span>Gastado: {formatCurrency(spent, currency, decimals)}</span>

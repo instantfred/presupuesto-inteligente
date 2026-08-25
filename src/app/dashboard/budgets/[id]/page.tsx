@@ -14,6 +14,8 @@ import { ArrowLeft, Calendar, Trash2, AlertTriangle, CheckCircle2, Wallet, Lock,
 import { useConfirm } from '@/components/confirm-dialog'
 import { PageSkeleton } from '@/components/skeletons'
 import { useMyRole } from '@/hooks/use-my-role'
+import { PaceCard } from '@/components/pace-card'
+import { periodPace } from '@/utils/pace'
 
 type Category = {
   id: string
@@ -211,6 +213,10 @@ export default function BudgetDetailPage() {
 
   const parentCategories = categories.filter(c => c.parent_id === null)
 
+  // Sólo el gasto de categorías con sobre, igual que en el dashboard
+  const assignedSpent = envelopes.reduce((sum, e) => sum + getSpent(e.category_id), 0)
+  const paceFraction = periodPace(budget.start_date, budget.end_date)?.elapsedFraction ?? null
+
   return (
     <div className="space-y-6">
       <Link href="/dashboard/budgets" className="text-sm text-zinc-500 hover:text-black flex items-center gap-1">
@@ -260,6 +266,15 @@ export default function BudgetDetailPage() {
           </CardContent>
         </Card>
       </div>
+
+      <PaceCard
+        startDate={budget.start_date}
+        endDate={budget.end_date}
+        spent={assignedSpent}
+        assigned={totalAssigned}
+        currency={currency}
+        decimals={decimals}
+      />
 
       {totalIncome === 0 && (
         <div className="flex items-center gap-2 p-3 bg-amber-50 border border-amber-200 text-amber-700 text-sm rounded-lg">
@@ -385,11 +400,21 @@ export default function BudgetDetailPage() {
 
                       {envelope && assigned > 0 && (
                         <div className="space-y-1">
-                          <div className={`h-2 bg-zinc-100 rounded-full overflow-hidden ${(isMet || goalMet) ? 'ring-2 ring-blue-500/30' : ''} ${(isOver || (isClosed && !goalMet)) ? 'ring-2 ring-red-500/30' : ''}`}>
-                            <div
-                              className={`h-full rounded-full transition-all ${barColor} ${barPulse ? 'animate-pulse' : ''}`}
-                              style={{ width: `${Math.min(percentage, 100)}%` }}
-                            />
+                          <div className="relative">
+                            <div className={`h-2 bg-zinc-100 dark:bg-zinc-800 rounded-full overflow-hidden ${(isMet || goalMet) ? 'ring-2 ring-blue-500/30' : ''} ${(isOver || (isClosed && !goalMet)) ? 'ring-2 ring-red-500/30' : ''}`}>
+                              <div
+                                className={`h-full rounded-full transition-all ${barColor} ${barPulse ? 'animate-pulse' : ''}`}
+                                style={{ width: `${Math.min(percentage, 100)}%` }}
+                              />
+                            </div>
+                            {/* Dónde debería ir el gasto según el día del período */}
+                            {paceFraction !== null && !isClosed && (
+                              <span
+                                className="absolute -top-1 -bottom-1 w-0.5 bg-foreground/50 rounded-full"
+                                style={{ left: `calc(${Math.min(paceFraction * 100, 100)}% - 1px)` }}
+                                title={`Ritmo del período: ${Math.round(paceFraction * 100)}%`}
+                              />
+                            )}
                           </div>
                           <div className="flex justify-between text-xs text-zinc-500">
                             <span>Gastado: {formatCurrency(spent, currency, decimals)}</span>

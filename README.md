@@ -16,6 +16,7 @@ Aplicacion web mobile-first para gestion de finanzas personales y familiares. Pe
 ## Funcionalidades
 
 - Dashboard con resumen financiero, limite diario seguro, graficos y top gastos
+- Marcador de ritmo: compara el avance del periodo con el del gasto, proyecta el cierre y marca en cada sobre donde deberia ir el gasto
 - Presupuestos por periodo con sobres de gasto (envelope budgeting)
 - Duplicar presupuestos anteriores con sus sobres asignados
 - Registro de ingresos y gastos con categorias jerarquicas (padre/subcategoria)
