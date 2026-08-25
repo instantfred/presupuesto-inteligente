@@ -17,7 +17,7 @@ Aplicacion web mobile-first para gestion de finanzas personales y familiares. Pe
 
 - Dashboard con resumen financiero, limite diario seguro, graficos y top gastos
 - Marcador de ritmo: compara el avance del periodo con el del gasto, proyecta el cierre y marca en cada sobre donde deberia ir el gasto
-- Presupuestos por periodo con sobres de gasto (envelope budgeting)
+- Presupuestos por periodo con sobres de gasto (envelope budgeting) en su propia seccion, con selector de periodo
 - Duplicar presupuestos anteriores con sus sobres asignados
 - Registro de ingresos y gastos con categorias jerarquicas (padre/subcategoria)
 - Captura rapida de gastos desde el boton flotante: monto + categoria frecuente, con presupuesto y fecha inferidos
@@ -145,7 +145,8 @@ src/
                         #   family, savings, settings, transactions)
     auth/               # Callback de confirmacion y reset de contrasena
     dashboard/          # Paginas principales
-      budgets/          #   Presupuestos y detalle con sobres
+      budgets/          #   Lista de periodos (crear, duplicar, archivar) y reporte
+      envelopes/        #   Sobres del periodo, con selector de periodo
       categories/       #   Gestion de categorias con selector de emojis
       savings/          #   Metas de ahorro y contribuciones
         components/     #   Sub-componentes extraidos (form, cards, projection)

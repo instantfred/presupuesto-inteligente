@@ -3,22 +3,20 @@
 import { createClient } from '@/utils/supabase/client'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import Link from 'next/link'
-import { Wallet, TrendingUp, TrendingDown, ArrowRight, Calendar, AlertTriangle, CheckCircle2, Trash2, ChevronDown, ChevronUp, Lock, Unlock } from 'lucide-react'
+import { Wallet, ArrowRight, Calendar, AlertTriangle, CheckCircle2, ChevronDown } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid, Legend } from 'recharts'
 import { formatCurrency, parseAmount } from '@/utils/currency'
 import { requireAuth } from '@/utils/auth-guard'
 import { withTimeout, TimeoutError } from '@/utils/with-timeout'
-import { upsertEnvelope, deleteEnvelope, setEnvelopeClosed } from '@/app/actions/envelopes'
-import { useConfirm } from '@/components/confirm-dialog'
 import { DashboardSkeleton } from '@/components/skeletons'
 import { useMyRole } from '@/hooks/use-my-role'
 import { useTransactionsChanged } from '@/hooks/use-transactions-changed'
 import { buildMonthlySeries, monthlyRangeStart } from '@/utils/monthly-chart'
 import { PaceCard } from '@/components/pace-card'
 import { periodPace } from '@/utils/pace'
+import { pickTightEnvelopes } from '@/utils/tight-envelopes'
 import { daysFromToday, parseDateString, todayLocal } from '@/utils/date'
 
 type Category = {
@@ -52,13 +50,8 @@ export default function DashboardPage() {
   const [categories, setCategories] = useState<Category[]>([])
   const [envelopes, setEnvelopes] = useState<Envelope[]>([])
   const { canEdit } = useMyRole()
-  const [editingAmounts, setEditingAmounts] = useState<Record<string, string>>({})
-  const [editingNotes, setEditingNotes] = useState<Record<string, string>>({})
-  const [savingId, setSavingId] = useState<string | null>(null)
   const [budgetSelectorOpen, setBudgetSelectorOpen] = useState(false)
-  const [envelopesOpen, setEnvelopesOpen] = useState(false)
   const [monthlyData, setMonthlyData] = useState<{ month: string; ingresos: number; gastos: number }[]>([])
-  const confirm = useConfirm()
 
   async function loadData(budgetId?: string) {
     try {
@@ -157,50 +150,6 @@ export default function DashboardPage() {
     loadData(budgetId)
   }
 
-  async function handleSaveEnvelope(categoryId: string) {
-    const amount = editingAmounts[categoryId]
-    if (amount === undefined || amount === '' || !activeBudget) return
-
-    setSavingId(categoryId)
-    const formData = new FormData()
-    formData.set('budgetId', activeBudget.id)
-    formData.set('categoryId', categoryId)
-    formData.set('assignedAmount', amount)
-    formData.set('notes', editingNotes[categoryId] ?? '')
-
-    const result = await upsertEnvelope(null, formData)
-    if (result.success) {
-      await loadData(activeBudget.id)
-      setEditingAmounts(prev => { const n = { ...prev }; delete n[categoryId]; return n })
-      setEditingNotes(prev => { const n = { ...prev }; delete n[categoryId]; return n })
-    }
-    setSavingId(null)
-  }
-
-  async function handleToggleClosed(envelopeId: string, closed: boolean) {
-    if (!activeBudget) return
-    // Optimistic
-    const prevEnvelopes = envelopes
-    setEnvelopes(prev => prev.map(e => e.id === envelopeId ? { ...e, closed } : e))
-    const result = await setEnvelopeClosed(envelopeId, activeBudget.id, closed)
-    if (result.error) setEnvelopes(prevEnvelopes)
-  }
-
-  async function handleDeleteEnvelope(envelopeId: string) {
-    if (!activeBudget) return
-    const ok = await confirm({
-      title: '¿Eliminar este sobre?',
-      description: 'El monto asignado se liberará.',
-      confirmLabel: 'Eliminar',
-      variant: 'danger',
-    })
-    if (!ok) return
-    // Optimistic
-    const prevEnvelopes = envelopes
-    setEnvelopes(prev => prev.filter(e => e.id !== envelopeId))
-    const result = await deleteEnvelope(envelopeId, activeBudget.id)
-    if (result.error) setEnvelopes(prevEnvelopes)
-  }
 
   // Memoized calculations — all hooks must run before early returns
   const { totalIncome, totalExpense, availableBalance, safeToSpend, remainingDays } = useMemo(() => {
@@ -227,11 +176,7 @@ export default function DashboardPage() {
   }, [transactions, activeBudget])
 
   // Envelope calculations
-  const { expenseSubcategories, expenseParents, envelopeMap, totalAssigned, assignedSpent, unassigned, spentByCategory } = useMemo(() => {
-    const subs = categories.filter(c => c.type === 'expense' && c.parent_id !== null)
-    const parents = categories.filter(c => c.type === 'expense' && c.parent_id === null)
-    const envMap = new Map(envelopes.map(e => [e.category_id, e]))
-
+  const { totalAssigned, assignedSpent, unassigned, spentByCategory } = useMemo(() => {
     const assigned = envelopes.reduce((sum, e) => sum + parseAmount(e.assigned_amount), 0)
 
     const spent: Record<string, number> = {}
@@ -250,24 +195,38 @@ export default function DashboardPage() {
     )
 
     return {
-      expenseSubcategories: subs,
-      expenseParents: parents,
-      envelopeMap: envMap,
       totalAssigned: assigned,
       assignedSpent,
       unassigned: totalIncome - assigned,
       spentByCategory: spent,
     }
-  }, [categories, envelopes, transactions, totalIncome])
-
-  function getSpent(categoryId: string) {
-    return spentByCategory[categoryId] || 0
-  }
+  }, [envelopes, transactions, totalIncome])
 
   // Marca de "dónde deberías ir" en cada barra de sobre
   const paceFraction = activeBudget
     ? periodPace(activeBudget.start_date, activeBudget.end_date)?.elapsedFraction ?? null
     : null
+
+  const tightEnvelopes = useMemo(() => {
+    const byId = new Map(categories.map(c => [c.id, c]))
+    return pickTightEnvelopes(
+      envelopes.map(e => {
+        const category = byId.get(e.category_id)
+        const assigned = parseAmount(e.assigned_amount)
+        const spent = spentByCategory[e.category_id] || 0
+        return {
+          categoryId: e.category_id,
+          name: category?.name || 'Sin categoría',
+          icon: category?.icon ?? null,
+          color: category?.color ?? null,
+          assigned,
+          spent,
+          fraction: assigned > 0 ? spent / assigned : 0,
+          closed: !!e.closed,
+        }
+      })
+    )
+  }, [envelopes, categories, spentByCategory])
 
   const pieData = useMemo(() => {
     const byCategory = transactions
@@ -584,306 +543,82 @@ export default function DashboardPage() {
             </Card>
           )}
 
-          {/* Envelopes Section — collapsible */}
+          {/* Sobres — resumen; la asignación vive en /dashboard/envelopes */}
           <div className="space-y-3">
-            <button
-              onClick={() => setEnvelopesOpen(!envelopesOpen)}
-              className="flex items-center justify-between w-full"
-            >
-              <h3 className="text-base font-semibold tracking-tight flex items-center gap-2">
-                Sobres
-                {envelopesOpen ? <ChevronUp className="w-4 h-4 text-muted-foreground" /> : <ChevronDown className="w-4 h-4 text-muted-foreground" />}
-              </h3>
-              {envelopes.length > 0 && (
-                <span className={`text-sm font-medium px-3 py-1 rounded-full ${
-                  unassigned < 0 ? 'bg-red-100 text-red-700'
-                  : unassigned === 0 ? 'bg-green-100 text-green-700'
-                  : 'bg-amber-100 text-amber-700'
-                }`}>
-                  {unassigned === 0 ? 'Todo asignado' : `${formatCurrency(unassigned, currency, decimals)} sin asignar`}
-                </span>
-              )}
-            </button>
-
-            {envelopesOpen && <>
-            {totalIncome === 0 && (
-              <div className="flex items-center gap-2.5 p-3.5 bg-amber-50 border border-amber-200/60 text-amber-800 text-sm rounded-xl">
-                <AlertTriangle className="w-4 h-4 flex-shrink-0 text-amber-500" />
-                <span>
-                  Registra un ingreso para empezar a asignar sobres.{' '}
-                  {canEdit && <Link href="/dashboard/transactions/new" className="underline font-medium">Agregar ingreso</Link>}
-                </span>
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-semibold tracking-tight">Sobres</h3>
+              <div className="flex items-center gap-2">
+                {envelopes.length > 0 && (
+                  <span className={`text-xs font-medium px-2.5 py-1 rounded-full ${
+                    unassigned < 0 ? 'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-400'
+                    : unassigned === 0 ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400'
+                    : 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400'
+                  }`}>
+                    {unassigned === 0 ? 'Todo asignado' : `${formatCurrency(unassigned, currency, decimals)} sin asignar`}
+                  </span>
+                )}
+                <Link href={`/dashboard/envelopes?budget=${activeBudget.id}`}>
+                  <Button variant="outline" size="sm">Ver sobres</Button>
+                </Link>
               </div>
-            )}
+            </div>
 
-            {expenseSubcategories.length === 0 ? (
-              <Card>
-                <CardContent className="p-6 text-center">
-                  <Wallet className="w-10 h-10 mx-auto text-zinc-300 mb-2" />
-                  <p className="text-sm text-zinc-500 mb-3">Crea subcategorías de gasto para asignar sobres.</p>
-                  {canEdit && (
-                    <Link href="/dashboard/categories">
-                      <Button variant="outline" size="sm">Ir a categorías</Button>
-                    </Link>
-                  )}
-                </CardContent>
-              </Card>
-            ) : (
-              expenseParents.map(parent => {
-                const children = expenseSubcategories.filter(c => c.parent_id === parent.id)
-                if (children.length === 0) return null
-
-                const parentAssigned = children.reduce((sum, c) => {
-                  const env = envelopeMap.get(c.id)
-                  if (!env) return sum
-                  return sum + (parseAmount(env.assigned_amount))
-                }, 0)
-                const parentSpent = children.reduce((sum, c) => sum + getSpent(c.id), 0)
-
-                return (
-                  <Card key={parent.id}>
-                    <CardHeader className="pb-2">
-                      <div className="flex items-center justify-between">
-                        <CardTitle className="text-base flex items-center gap-2">
-                          <div className="w-3 h-3 rounded-full" style={{ backgroundColor: parent.color }} />
-                          {parent.icon && <span>{parent.icon}</span>}
-                          {parent.name}
-                        </CardTitle>
-                        <span className="text-xs text-muted-foreground">
-                          {formatCurrency(parentSpent, currency, decimals)} / {formatCurrency(parentAssigned, currency, decimals)}
-                        </span>
-                      </div>
-                    </CardHeader>
-                    <CardContent className="space-y-2">
-                      {children.map(sub => {
-                        const envelope = envelopeMap.get(sub.id)
-                        const assigned = envelope ? parseAmount(envelope.assigned_amount) : 0
-                        const spent = getSpent(sub.id)
-                        const available = assigned - spent
-                        const percentage = assigned > 0 ? Math.min((spent / assigned) * 100, 100) : 0
-                        const isEditing = editingAmounts[sub.id] !== undefined
-                        const isClosed = !!envelope?.closed
-                        // Tolerancia para redondeo de decimales
-                        const isMet = assigned > 0 && Math.abs(available) < 0.005
-                        const isOver = available < -0.005
-                        // Veredicto final cuando el sobre está cerrado: meta cumplida
-                        // si el gasto se mantuvo dentro de lo asignado.
-                        const goalMet = isClosed && available >= -0.005
-
-                        let barColor = 'bg-green-500'
-                        if (isClosed) barColor = goalMet ? 'bg-blue-500' : 'bg-red-500'
-                        else if (isOver) barColor = 'bg-red-500'
-                        else if (isMet) barColor = 'bg-blue-500'
-                        else if (percentage >= 80) barColor = 'bg-amber-500'
-
-                        const barPulse = !isClosed && (isMet || isOver)
-
-                        return (
-                          <div key={sub.id} className="border rounded-lg p-3 space-y-2">
-                            <div className="flex items-center justify-between">
-                              <div className="flex items-center gap-2">
-                                {sub.icon && <span className="text-sm">{sub.icon}</span>}
-                                <span className="text-sm font-medium">{sub.name}</span>
-                                {isClosed && (
-                                  <span className="flex items-center gap-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground bg-secondary px-1.5 py-0.5 rounded-full">
-                                    <Lock className="w-2.5 h-2.5" /> Cerrado
-                                  </span>
-                                )}
-                              </div>
-                              <div className="flex items-center gap-2">
-                                {isClosed ? (
-                                  goalMet ? (
-                                    <span className="flex items-center gap-1 text-sm font-semibold text-blue-600">
-                                      <CheckCircle2 className="w-4 h-4" />
-                                      Meta cumplida
-                                    </span>
-                                  ) : (
-                                    <span className="flex items-center gap-1 text-sm font-semibold text-red-600">
-                                      <AlertTriangle className="w-4 h-4" />
-                                      Meta no cumplida
-                                    </span>
-                                  )
-                                ) : envelope ? (
-                                  isMet ? (
-                                    <span className="flex items-center gap-1 text-sm font-semibold text-blue-600">
-                                      <CheckCircle2 className="w-4 h-4" />
-                                      Meta cumplida
-                                    </span>
-                                  ) : isOver ? (
-                                    <span className="flex items-center gap-1 text-sm font-semibold text-red-600">
-                                      <AlertTriangle className="w-4 h-4 animate-pulse" />
-                                      {formatCurrency(available, currency, decimals)}
-                                    </span>
-                                  ) : (
-                                    <>
-                                      <span className="text-sm font-semibold text-foreground">
-                                        {formatCurrency(available, currency, decimals)}
-                                      </span>
-                                      <span className="text-xs text-muted-foreground">disponible</span>
-                                    </>
-                                  )
-                                ) : spent > 0 ? (
-                                  <>
-                                    <span className="text-sm font-semibold text-amber-600">
-                                      {formatCurrency(spent, currency, decimals)}
-                                    </span>
-                                    <span className="text-xs text-muted-foreground">gastado</span>
-                                  </>
-                                ) : (
-                                  <span className="text-xs text-muted-foreground">Sin sobre</span>
-                                )}
-                              </div>
+            <Card>
+              <CardContent className="p-4">
+                {envelopes.length === 0 ? (
+                  <div className="text-center py-4">
+                    <Wallet className="w-8 h-8 mx-auto text-muted-foreground/30 mb-2" />
+                    <p className="text-sm text-muted-foreground mb-3">Todavía no repartiste este período en sobres.</p>
+                    {canEdit && (
+                      <Link href={`/dashboard/envelopes?budget=${activeBudget.id}`}>
+                        <Button variant="outline" size="sm">Asignar sobres</Button>
+                      </Link>
+                    )}
+                  </div>
+                ) : tightEnvelopes.length === 0 ? (
+                  <p className="flex items-center gap-2 text-sm text-muted-foreground py-1">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                    Todos tus sobres van holgados por ahora.
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    <p className="text-xs text-muted-foreground">Los que más apuran</p>
+                    {tightEnvelopes.map(env => {
+                      const percentage = Math.min(env.fraction * 100, 100)
+                      const over = env.spent > env.assigned
+                      return (
+                        <div key={env.categoryId} className="space-y-1.5">
+                          <div className="flex items-center justify-between gap-2 text-sm">
+                            <span className="flex items-center gap-1.5 min-w-0">
+                              {env.icon && <span>{env.icon}</span>}
+                              <span className="truncate font-medium">{env.name}</span>
+                            </span>
+                            <span className={`text-xs tabular-nums shrink-0 ${over ? 'text-red-600 font-medium' : 'text-muted-foreground'}`}>
+                              {formatCurrency(env.spent, currency, decimals)} / {formatCurrency(env.assigned, currency, decimals)}
+                            </span>
+                          </div>
+                          <div className="relative">
+                            <div className="h-1.5 bg-zinc-100 dark:bg-zinc-800 rounded-full overflow-hidden">
+                              <div
+                                className={`h-full rounded-full ${over ? 'bg-red-500' : percentage >= 80 ? 'bg-amber-500' : 'bg-green-500'}`}
+                                style={{ width: `${percentage}%` }}
+                              />
                             </div>
-
-                            {envelope && assigned > 0 && (
-                              <div className="space-y-1">
-                                <div className="relative">
-                                  <div className={`h-1.5 bg-zinc-100 dark:bg-zinc-800 rounded-full overflow-hidden ${(isMet || goalMet) ? 'ring-2 ring-blue-500/30' : ''} ${(isOver || (isClosed && !goalMet)) ? 'ring-2 ring-red-500/30' : ''}`}>
-                                    <div
-                                      className={`h-full rounded-full transition-all ${barColor} ${barPulse ? 'animate-pulse' : ''}`}
-                                      style={{ width: `${Math.min(percentage, 100)}%` }}
-                                    />
-                                  </div>
-                                  {/* Dónde debería ir el gasto según el día del período */}
-                                  {paceFraction !== null && !isClosed && (
-                                    <span
-                                      className="absolute -top-1 -bottom-1 w-0.5 bg-foreground/50 rounded-full"
-                                      style={{ left: `calc(${Math.min(paceFraction * 100, 100)}% - 1px)` }}
-                                      title={`Ritmo del período: ${Math.round(paceFraction * 100)}%`}
-                                    />
-                                  )}
-                                </div>
-                                <div className="flex justify-between text-xs text-muted-foreground">
-                                  <span>Gastado: {formatCurrency(spent, currency, decimals)}</span>
-                                  <span>Asignado: {formatCurrency(assigned, currency, decimals)}</span>
-                                </div>
-                                {isClosed && goalMet && available > 0.005 && (
-                                  <p className="flex items-center gap-1 text-xs font-medium text-blue-600">
-                                    <CheckCircle2 className="w-3 h-3" />
-                                    Cumplida — ahorraste {formatCurrency(available, currency, decimals)}
-                                  </p>
-                                )}
-                                {isOver && (
-                                  <p className="flex items-center gap-1 text-xs font-medium text-red-600">
-                                    <AlertTriangle className="w-3 h-3" />
-                                    Sobregiro de {formatCurrency(Math.abs(available), currency, decimals)}
-                                  </p>
-                                )}
-                              </div>
-                            )}
-
-                            {/* Notes display */}
-                            {!isEditing && envelope?.notes && (
-                              <p className="text-xs text-muted-foreground whitespace-pre-line bg-secondary/50 rounded-md px-2.5 py-1.5">{envelope.notes}</p>
-                            )}
-
-                            {canEdit && (
-                            <div className="space-y-2">
-                              {isEditing ? (
-                                <>
-                                  <div className="flex items-center gap-2">
-                                    <Input
-                                      type="number"
-                                      min="0"
-                                      step="0.01"
-                                      value={editingAmounts[sub.id]}
-                                      onChange={e => setEditingAmounts(prev => ({ ...prev, [sub.id]: e.target.value }))}
-                                      className="h-8 w-32 text-sm"
-                                      placeholder="0.00"
-                                      autoFocus
-                                      onKeyDown={e => {
-                                        if (e.key === 'Enter') { e.preventDefault(); handleSaveEnvelope(sub.id) }
-                                        if (e.key === 'Escape') { setEditingAmounts(prev => { const n = { ...prev }; delete n[sub.id]; return n }); setEditingNotes(prev => { const n = { ...prev }; delete n[sub.id]; return n }) }
-                                      }}
-                                    />
-                                    <Button
-                                      size="sm"
-                                      className="h-8"
-                                      onClick={() => handleSaveEnvelope(sub.id)}
-                                      disabled={savingId === sub.id}
-                                    >
-                                      {savingId === sub.id ? '...' : <CheckCircle2 className="w-4 h-4" />}
-                                    </Button>
-                                    <Button
-                                      size="sm"
-                                      variant="ghost"
-                                      className="h-8 text-xs"
-                                      onClick={() => { setEditingAmounts(prev => { const n = { ...prev }; delete n[sub.id]; return n }); setEditingNotes(prev => { const n = { ...prev }; delete n[sub.id]; return n }) }}
-                                    >
-                                      Cancelar
-                                    </Button>
-                                  </div>
-                                  <textarea
-                                    value={editingNotes[sub.id] ?? ''}
-                                    onChange={e => setEditingNotes(prev => ({ ...prev, [sub.id]: e.target.value }))}
-                                    className="w-full text-xs rounded-md border border-input bg-transparent px-2.5 py-1.5 min-h-[52px] resize-none focus:border-ring focus:ring-3 focus:ring-ring/50 focus:outline-none"
-                                    placeholder="Ej: Citas ₡15,000 + Medicinas ₡8,000"
-                                  />
-                                </>
-                              ) : (
-                                <div className="flex items-center gap-2">
-                                  <Button
-                                    size="sm"
-                                    variant="outline"
-                                    className="h-7 text-xs"
-                                    onClick={() => { setEditingAmounts(prev => ({ ...prev, [sub.id]: envelope ? String(assigned) : '' })); setEditingNotes(prev => ({ ...prev, [sub.id]: envelope?.notes || '' })) }}
-                                  >
-                                    {envelope ? 'Editar' : 'Asignar'}
-                                  </Button>
-                                  {!envelope && spent > 0 && (
-                                    <Button
-                                      size="sm"
-                                      variant="ghost"
-                                      className="h-7 text-xs"
-                                      onClick={() => { setEditingAmounts(prev => ({ ...prev, [sub.id]: String(spent) })); setEditingNotes(prev => ({ ...prev, [sub.id]: '' })) }}
-                                    >
-                                      Asignar lo gastado
-                                    </Button>
-                                  )}
-                                  {envelope && (
-                                    isClosed ? (
-                                      <Button
-                                        size="sm"
-                                        variant="ghost"
-                                        className="h-7 text-xs"
-                                        onClick={() => handleToggleClosed(envelope.id, false)}
-                                      >
-                                        <Unlock className="w-3 h-3 mr-1" /> Reabrir
-                                      </Button>
-                                    ) : (
-                                      <Button
-                                        size="sm"
-                                        variant="ghost"
-                                        className="h-7 text-xs"
-                                        onClick={() => handleToggleClosed(envelope.id, true)}
-                                      >
-                                        <Lock className="w-3 h-3 mr-1" /> Terminar
-                                      </Button>
-                                    )
-                                  )}
-                                  {envelope && (
-                                    <Button
-                                      size="sm"
-                                      variant="ghost"
-                                      className="h-7 text-red-500 hover:text-red-700 hover:bg-red-50"
-                                      onClick={() => handleDeleteEnvelope(envelope.id)}
-                                    >
-                                      <Trash2 className="w-3 h-3" />
-                                    </Button>
-                                  )}
-                                </div>
-                              )}
-                            </div>
+                            {paceFraction !== null && (
+                              <span
+                                className="absolute -top-1 -bottom-1 w-0.5 bg-foreground/50 rounded-full"
+                                style={{ left: `calc(${Math.min(paceFraction * 100, 100)}% - 1px)` }}
+                                title={`Ritmo del período: ${Math.round(paceFraction * 100)}%`}
+                              />
                             )}
                           </div>
-                        )
-                      })}
-                    </CardContent>
-                  </Card>
-                )
-              })
-            )}
-            </>}
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
           </div>
         </>
       )}

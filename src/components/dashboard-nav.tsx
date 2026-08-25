@@ -8,6 +8,7 @@ import { logout } from '@/app/actions/auth'
 import Image from 'next/image'
 import {
   Wallet,
+  LayoutDashboard,
   ListPlus,
   PlusCircle,
   Target,
@@ -24,12 +25,15 @@ import { useMyRole } from '@/hooks/use-my-role'
 import { QuickExpenseSheet } from '@/components/quick-expense-sheet'
 
 const mainLinks = [
-  { href: '/dashboard', label: 'Presupuesto', icon: Wallet },
+  { href: '/dashboard', label: 'Resumen', icon: LayoutDashboard },
+  { href: '/dashboard/envelopes', label: 'Sobres', icon: Wallet },
   { href: '/dashboard/transactions', label: 'Movimientos', icon: ListPlus },
-  { href: '/dashboard/savings', label: 'Ahorros', icon: Target },
 ]
 
+// Ahorros pasa acá: los sobres se tocan varias veces por semana y las metas
+// una vez al mes, y en 375px no caben cuatro pestañas más el botón flotante.
 const secondaryLinks = [
+  { href: '/dashboard/savings', label: 'Ahorros', icon: Target },
   { href: '/dashboard/categories', label: 'Categorías', icon: PieChart },
   { href: '/dashboard/settings', label: 'Ajustes', icon: Settings },
 ]
@@ -51,7 +55,11 @@ export function DashboardNav() {
   }, [])
 
   function isActive(href: string) {
-    if (href === '/dashboard') return pathname === '/dashboard' || pathname.startsWith('/dashboard/budgets')
+    if (href === '/dashboard') return pathname === '/dashboard'
+    // La lista de períodos y el reporte cuelgan de Sobres
+    if (href === '/dashboard/envelopes') {
+      return pathname.startsWith('/dashboard/envelopes') || pathname.startsWith('/dashboard/budgets')
+    }
     return pathname.startsWith(href)
   }
 

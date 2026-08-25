@@ -178,7 +178,7 @@ export default function BudgetsPage() {
     return (
       <li className={`group animate-fade-in ${archived ? 'opacity-60' : ''}`}>
         <div className="flex items-center gap-2 p-3.5 rounded-xl border border-border/60 hover:border-border hover:bg-secondary/50 transition-all">
-          <Link href={`/dashboard/budgets/${budget.id}`} className="flex-1 min-w-0">
+          <Link href={`/dashboard/envelopes?budget=${budget.id}`} className="flex-1 min-w-0">
             <span className="font-medium text-sm">{budget.name}</span>
             <span className="flex items-center text-xs text-muted-foreground mt-0.5">
               <Calendar className="w-3 h-3 mr-1.5" />
@@ -247,7 +247,7 @@ export default function BudgetsPage() {
                   <Archive className="h-4 w-4" />
                 </button>
                 </>)}
-                <Link href={`/dashboard/budgets/${budget.id}`}>
+                <Link href={`/dashboard/envelopes?budget=${budget.id}`}>
                   <ChevronRight className="w-4 h-4 text-muted-foreground/40 group-hover:text-foreground transition-colors" />
                 </Link>
               </>
