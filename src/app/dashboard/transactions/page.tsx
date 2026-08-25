@@ -27,6 +27,7 @@ type Category = {
   id: string
   name: string
   color: string | null
+  icon: string | null
   type: string
   parent_id: string | null
 }
@@ -106,7 +107,7 @@ export default function TransactionsPage() {
         const [groupRes, budgetsRes, catsRes] = await Promise.all([
           supabase.from('family_groups').select('currency, decimals').eq('id', group).single(),
           supabase.from('budgets').select('id, name, start_date, end_date, archived').eq('group_id', group).eq('archived', false).order('start_date', { ascending: false }),
-          supabase.from('categories').select('id, name, color, type, parent_id').eq('group_id', group),
+          supabase.from('categories').select('id, name, color, icon, type, parent_id').eq('group_id', group),
         ])
 
         if (groupRes.data) {
@@ -465,7 +466,7 @@ export default function TransactionsPage() {
           />
         </div>
       ) : (
-        <div className={`bg-card rounded-xl border border-border/60 overflow-hidden transition-opacity ${refreshing ? 'opacity-60' : ''}`}>
+        <div className={`bg-card rounded-xl border border-border/60 overflow-clip transition-opacity ${refreshing ? 'opacity-60' : ''}`}>
           {/* Table header */}
           <div className="hidden sm:grid sm:grid-cols-[1fr_120px_100px_80px] gap-2 px-4 py-2.5 bg-secondary border-b border-border/60 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
             <span>Detalle</span>
@@ -477,7 +478,7 @@ export default function TransactionsPage() {
           {dates.map(date => (
             <div key={date}>
               {/* Date separator */}
-              <div className="px-4 py-2 bg-secondary/80 border-b border-border/40">
+              <div className="sticky top-[calc(3rem+env(safe-area-inset-top))] md:top-0 z-10 px-4 py-2 bg-secondary/95 backdrop-blur-sm border-b border-border/40">
                 <span className="text-xs font-semibold text-muted-foreground">{formatDate(date)}</span>
               </div>
 
@@ -490,12 +491,14 @@ export default function TransactionsPage() {
                 return (
                   <div
                     key={t.id}
-                    className={`group grid grid-cols-[1fr_auto] sm:grid-cols-[1fr_120px_100px_80px] gap-2 items-center px-4 py-2.5 border-b border-border/30 hover:brightness-95 transition-all ${deletingIds.has(t.id) ? 'animate-fade-out' : 'animate-fade-in'}`}
-                    style={parentColor ? {
-                      backgroundColor: `${parentColor}12`,
-                      borderLeft: `3px solid ${parentColor}`,
-                    } : undefined}
+                    className={`group grid grid-cols-[auto_1fr_auto] sm:grid-cols-[auto_1fr_120px_100px_80px] gap-3 items-center px-4 py-2.5 border-b border-border/30 hover:bg-secondary/60 transition-colors ${deletingIds.has(t.id) ? 'animate-fade-out' : 'animate-fade-in'}`}
                   >
+                    <CategoryChip
+                      icon={t.categories?.icon ?? null}
+                      color={parentColor}
+                      name={t.categories?.name ?? null}
+                    />
+
                     {/* Detail + category (mobile combined) */}
                     <div className="min-w-0">
                       <p className="text-sm font-medium truncate">
@@ -507,13 +510,7 @@ export default function TransactionsPage() {
                     </div>
 
                     {/* Category (desktop) */}
-                    <div className="hidden sm:flex items-center gap-1.5 min-w-0">
-                      {parentColor && (
-                        <span
-                          className="w-2.5 h-2.5 rounded-full shrink-0"
-                          style={{ backgroundColor: parentColor }}
-                        />
-                      )}
+                    <div className="hidden sm:flex items-center min-w-0">
                       <span className="text-xs text-muted-foreground truncate">
                         {t.categories?.name || 'Sin cat.'}
                       </span>
@@ -595,5 +592,37 @@ export default function TransactionsPage() {
         </div>
       )}
     </div>
+  )
+}
+
+/**
+ * El emoji de la categoría dentro de un círculo de su color. Antes el color
+ * sólo aparecía como un borde de 3px y un tinte de fondo casi imperceptible
+ * en la fila entera; acá se ve de un vistazo de qué categoría es cada
+ * movimiento, y la fila queda libre para el hover.
+ */
+function CategoryChip({
+  icon,
+  color,
+  name,
+}: {
+  icon: string | null
+  color: string | null
+  name: string | null
+}) {
+  const fallback = (name || '?').charAt(0).toUpperCase()
+
+  return (
+    <span
+      aria-hidden="true"
+      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-base leading-none select-none ${color ? '' : 'surface-neutral'}`}
+      style={color ? {
+        backgroundColor: `${color}22`,
+        boxShadow: `inset 0 0 0 1px ${color}59`,
+        color,
+      } : undefined}
+    >
+      {icon || <span className="text-xs font-semibold">{fallback}</span>}
+    </span>
   )
 }
