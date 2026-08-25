@@ -217,6 +217,18 @@
   color: var(--neutral-foreground);
 }
 
+/*
+  Cifras destacadas: DM Sans (la misma de los títulos), dígitos de ancho fijo
+  para que no bailen al actualizarse y un poco menos de tracking, que a tamaño
+  grande respira mejor. Para montos chicos dentro de una frase alcanza con
+  `tabular-nums`.
+*/
+.amount {
+  font-family: var(--font-heading), var(--font-sans), system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
 @keyframes fade-slide-in {
   from {
     opacity: 0;

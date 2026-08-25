@@ -124,7 +124,7 @@ export function ActiveGoalCard({
             />
           </div>
           <div className="flex justify-between text-xs">
-            <span className="text-muted-foreground">
+            <span className="text-muted-foreground tabular-nums">
               {formatCurrency(saved, currency, decimals)} ahorrado
             </span>
             <span className="font-medium tabular-nums">

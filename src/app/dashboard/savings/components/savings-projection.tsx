@@ -33,7 +33,7 @@ export function SavingsProjection({
             Para alcanzar {formatCurrency(targetAmount, currency, decimals)} deberás ahorrar:
           </p>
           <div className="flex items-baseline gap-2">
-            <span className="text-4xl font-bold tracking-tight tabular-nums text-emerald-400">
+            <span className="text-4xl font-bold amount text-emerald-400">
               {formatCurrency(calculatedQuota, currency, decimals)}
             </span>
             <span className="text-zinc-500 text-sm">/ {frequency === 'monthly' ? 'mes' : 'quincena'}</span>
@@ -44,7 +44,7 @@ export function SavingsProjection({
           <p className="text-sm text-zinc-400">
             Ahorrando {formatCurrency(periodicCapacity, currency, decimals)} cada {frequency === 'monthly' ? 'mes' : 'quincena'}, alcanzarás tu meta:
           </p>
-          <div className="text-3xl font-bold tracking-tight text-amber-400">
+          <div className="text-3xl font-bold amount text-amber-400">
             {calculatedDate || '...'}
           </div>
         </div>

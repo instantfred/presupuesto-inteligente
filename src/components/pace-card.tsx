@@ -116,7 +116,7 @@ export function PaceCard({
         {finished ? (
           <>
             El período cerró con{' '}
-            <span className="font-medium text-foreground tabular-nums">
+            <span className="font-medium text-foreground amount">
               {formatCurrency(spent, currency, decimals)}
             </span>{' '}
             de {formatCurrency(assigned, currency, decimals)} asignados.
@@ -124,14 +124,14 @@ export function PaceCard({
         ) : canProject ? (
           <>
             A este ritmo cerrás en{' '}
-            <span className="font-medium text-foreground tabular-nums">
+            <span className="font-medium text-foreground amount">
               {formatCurrency(pace.projected, currency, decimals)}
             </span>{' '}
             de {formatCurrency(assigned, currency, decimals)} asignados.
           </>
         ) : (
           <>
-            Llevás {formatCurrency(spent, currency, decimals)} de{' '}
+            Llevás <span className="tabular-nums">{formatCurrency(spent, currency, decimals)}</span> de{' '}
             {formatCurrency(assigned, currency, decimals)} asignados.
           </>
         )}

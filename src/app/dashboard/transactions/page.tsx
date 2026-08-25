@@ -511,7 +511,7 @@ export default function TransactionsPage() {
                     </div>
 
                     {/* Amount */}
-                    <div className={`text-sm font-semibold tabular-nums text-right whitespace-nowrap ${isIncome ? 'text-emerald-700 dark:text-emerald-400' : 'text-foreground'}`}>
+                    <div className={`text-sm font-semibold amount text-right whitespace-nowrap ${isIncome ? 'text-emerald-700 dark:text-emerald-400' : 'text-foreground'}`}>
                       {isIncome ? '+' : '-'}{formatCurrency(amount, currency, decimals)}
                     </div>
 

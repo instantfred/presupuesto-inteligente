@@ -377,22 +377,22 @@ export default function DashboardPage() {
             <div className="relative">
               <p className="text-xs text-zinc-400 font-medium uppercase tracking-widest mb-1">Límite Diario Seguro</p>
               <div className="flex items-baseline gap-2">
-                <h2 className="text-4xl sm:text-5xl font-bold tracking-tight tabular-nums">{formatCurrency(safeToSpend, currency, decimals)}</h2>
+                <h2 className="text-4xl sm:text-5xl font-bold amount">{formatCurrency(safeToSpend, currency, decimals)}</h2>
                 <span className="text-zinc-500 text-sm font-medium">/ día</span>
               </div>
 
               <div className="mt-6 grid grid-cols-3 gap-4 pt-4 border-t border-white/10">
                 <div>
                   <p className="text-[11px] text-zinc-500 uppercase tracking-wider mb-0.5">Balance</p>
-                  <p className="text-base font-semibold tabular-nums">{formatCurrency(availableBalance, currency, decimals)}</p>
+                  <p className="text-base font-semibold amount">{formatCurrency(availableBalance, currency, decimals)}</p>
                 </div>
                 <div>
                   <p className="text-[11px] text-emerald-400/80 uppercase tracking-wider mb-0.5">Ingresos</p>
-                  <p className="text-base font-semibold tabular-nums">{formatCurrency(totalIncome, currency, decimals)}</p>
+                  <p className="text-base font-semibold amount">{formatCurrency(totalIncome, currency, decimals)}</p>
                 </div>
                 <div>
                   <p className="text-[11px] text-red-400/80 uppercase tracking-wider mb-0.5">Gastos</p>
-                  <p className="text-base font-semibold tabular-nums">{formatCurrency(totalExpense, currency, decimals)}</p>
+                  <p className="text-base font-semibold amount">{formatCurrency(totalExpense, currency, decimals)}</p>
                 </div>
               </div>
             </div>
@@ -521,7 +521,7 @@ export default function DashboardPage() {
                         <p className="text-sm font-medium truncate">{t.detail || t.categories?.name || 'Sin detalle'}</p>
                         <p className="text-xs text-muted-foreground">{t.categories?.name} · {t.date}</p>
                       </div>
-                      <span className="text-sm font-semibold tabular-nums text-right">
+                      <span className="text-sm font-semibold amount text-right">
                         {formatCurrency(parseAmount(t.amount), currency, decimals)}
                       </span>
                     </div>
@@ -555,7 +555,7 @@ export default function DashboardPage() {
                             {c.count} {c.count === 1 ? 'movimiento' : 'movimientos'} · {percentage.toFixed(0)}% del gasto
                           </p>
                         </div>
-                        <span className="text-sm font-semibold tabular-nums text-right">
+                        <span className="text-sm font-semibold amount text-right">
                           {formatCurrency(c.total, currency, decimals)}
                         </span>
                       </div>
@@ -572,7 +572,7 @@ export default function DashboardPage() {
               <h3 className="text-base font-semibold tracking-tight">Sobres</h3>
               <div className="flex items-center gap-2">
                 {envelopes.length > 0 && (
-                  <span className={`text-xs font-medium px-2.5 py-1 rounded-full ${
+                  <span className={`text-xs font-medium px-2.5 py-1 rounded-full tabular-nums ${
                     unassigned < 0 ? 'surface-danger'
                     : unassigned === 0 ? 'surface-positive'
                     : 'surface-caution'
