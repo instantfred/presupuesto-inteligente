@@ -85,6 +85,7 @@ Los scripts estan en `supabase/migrations/`, numerados en orden de ejecucion:
 | `012_frequent_categories.sql` | RPC `frequent_expense_categories()`: categorias de gasto mas usadas, para los chips de la captura rapida |
 | `013_monthly_totals.sql` | RPC `monthly_totals()`: totales por mes para el grafico de tendencia, en vez de bajar todas las transacciones al cliente |
 | `014_category_suggestion.sql` | Extension `unaccent` y RPC `suggest_category_for_detail()`: sugiere la categoria segun el detalle, aprendiendo del historial |
+| `015_hardening.sql` | La policy de INSERT en family_groups exige sesion (antes era WITH CHECK (true)) |
 
 > **Nota:** Si necesitas la funcionalidad de invitar miembros por correo, debes crear manualmente el RPC `invite_user_by_email` en Supabase. Este busca un usuario registrado en `auth.users` por email y lo agrega al grupo familiar indicado.
 
@@ -171,7 +172,7 @@ public/
   register-sw.js        # Registro del Service Worker
   sw.js                 # Service Worker (network-first, cache fallback)
 supabase/
-  migrations/           # Scripts SQL numerados (001 a 014), ejecutar en orden
+  migrations/           # Scripts SQL numerados (001 a 015), ejecutar en orden
 vitest.config.ts        # Configuracion de Vitest
 ```
 

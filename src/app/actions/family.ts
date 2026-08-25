@@ -1,7 +1,7 @@
 'use server'
 
-import { createClient } from '@/utils/supabase/server'
 import { revalidatePath } from 'next/cache'
+import { requireAdmin } from '@/utils/group-context'
 
 export async function inviteUser(prevState: any, formData: FormData) {
   const email = formData.get('email') as string
@@ -12,7 +12,18 @@ export async function inviteUser(prevState: any, formData: FormData) {
     return { error: 'Datos incompletos.' }
   }
 
-  const supabase = await createClient()
+  // La UI ya esconde el formulario para quien no es admin, pero la acción es
+  // un endpoint: se verifica también acá.
+  let supabase
+  try {
+    const context = await requireAdmin()
+    if (context.groupId !== groupId) {
+      return { error: 'Ese grupo no es el tuyo.' }
+    }
+    supabase = context.supabase
+  } catch (error: any) {
+    return { error: error.message }
+  }
 
   const { error } = await supabase.rpc('invite_user_by_email', {
     invitee_email: email,
@@ -37,7 +48,16 @@ export async function updateMemberRole(prevState: any, formData: FormData) {
     return { error: 'Datos incompletos.' }
   }
 
-  const supabase = await createClient()
+  let supabase
+  try {
+    const context = await requireAdmin()
+    if (context.groupId !== groupId) {
+      return { error: 'Ese grupo no es el tuyo.' }
+    }
+    supabase = context.supabase
+  } catch (error: any) {
+    return { error: error.message }
+  }
 
   const { error } = await supabase.rpc('update_member_role', {
     target_group_id: groupId,
@@ -61,7 +81,16 @@ export async function removeMember(prevState: any, formData: FormData) {
     return { error: 'Datos incompletos.' }
   }
 
-  const supabase = await createClient()
+  let supabase
+  try {
+    const context = await requireAdmin()
+    if (context.groupId !== groupId) {
+      return { error: 'Ese grupo no es el tuyo.' }
+    }
+    supabase = context.supabase
+  } catch (error: any) {
+    return { error: error.message }
+  }
 
   const { error } = await supabase.rpc('remove_group_member', {
     target_group_id: groupId,

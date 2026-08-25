@@ -13,11 +13,14 @@ export default async function SettingsPage() {
   const { data: groupId } = await supabase.rpc('ensure_user_group')
 
   // Get user's family group info
+  // Filtrado por grupo: sin esto, .single() reventaría si alguna vez
+  // perteneces a más de un grupo.
   const { data: membersInfo } = await supabase
     .from('family_members')
     .select('role, family_groups(name, currency, decimals)')
     .eq('user_id', user.id)
-    .single()
+    .eq('group_id', groupId)
+    .maybeSingle()
 
   const familyGroups = membersInfo?.family_groups as any
   const currentGroup = Array.isArray(familyGroups) ? familyGroups[0] : familyGroups
