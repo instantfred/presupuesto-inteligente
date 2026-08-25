@@ -20,6 +20,7 @@ import { periodPace } from '@/utils/pace'
 import { pickTightEnvelopes } from '@/utils/tight-envelopes'
 import { daysFromToday, parseDateString, todayLocal } from '@/utils/date'
 import { useCountUp } from '@/hooks/use-count-up'
+import { EmptyState } from '@/components/empty-state'
 
 type Category = {
   id: string
@@ -309,26 +310,21 @@ export default function DashboardPage() {
     <div className="space-y-6">
       {/* Budget period selector */}
       {!activeBudget ? (
-        <div className="flex flex-col items-center justify-center py-16 px-6 text-center">
-          <div className="h-16 w-16 rounded-2xl bg-foreground flex items-center justify-center mb-5">
-            <Wallet className="h-8 w-8 text-background" />
-          </div>
-          <h1 className="text-2xl font-bold mb-2">
-            {canEdit ? 'Crea tu primer presupuesto' : 'Todavía no hay presupuestos'}
-          </h1>
-          <p className="text-muted-foreground mb-6 max-w-sm">
-            {canEdit
-              ? 'Define un período y empieza a asignar cada peso a un sobre.'
-              : 'Cuando un editor del grupo cree un presupuesto, lo verás acá.'}
-          </p>
-          {canEdit && (
+        <EmptyState
+          art="presupuesto"
+          className="py-16"
+          title={canEdit ? 'Crea tu primer presupuesto' : 'Todavía no hay presupuestos'}
+          description={canEdit
+            ? 'Define un período y empieza a asignar cada peso a un sobre.'
+            : 'Cuando un editor del grupo cree un presupuesto, lo verás acá.'}
+          action={canEdit && (
             <Link href="/dashboard/budgets">
               <Button size="lg">
                 Comenzar <ArrowRight className="ml-2 w-4 h-4" />
               </Button>
             </Link>
           )}
-        </div>
+        />
       ) : (
         <>
           {/* Period header with switcher */}

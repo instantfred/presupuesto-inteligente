@@ -24,6 +24,7 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 import { BudgetsSkeleton } from '@/components/skeletons'
+import { EmptyState } from '@/components/empty-state'
 import { useMyRole } from '@/hooks/use-my-role'
 
 export default function BudgetsPage() {
@@ -345,7 +346,14 @@ export default function BudgetsPage() {
               {loading ? (
                 <BudgetsSkeleton />
               ) : activeBudgets.length === 0 ? (
-                <p className="text-sm text-muted-foreground text-center py-4">No tienes presupuestos activos.</p>
+                <EmptyState
+                  art="presupuesto"
+                  className="py-4"
+                  title="No hay períodos activos"
+                  description={canEdit
+                    ? 'Creá uno arriba y empezá a repartirlo en sobres.'
+                    : 'Cuando un editor del grupo cree un período, lo verás acá.'}
+                />
               ) : (
                 <ul className="space-y-2">
                   {activeBudgets.map(b => (

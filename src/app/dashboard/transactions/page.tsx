@@ -12,6 +12,7 @@ import { deleteTransaction } from '@/app/actions/transactions'
 import { useConfirm } from '@/components/confirm-dialog'
 import { useToast } from '@/components/toast'
 import { TransactionsSkeleton } from '@/components/skeletons'
+import { EmptyState } from '@/components/empty-state'
 import { todayLocal } from '@/utils/date'
 import { useMyRole } from '@/hooks/use-my-role'
 import { useTransactionsChanged } from '@/hooks/use-transactions-changed'
@@ -445,15 +446,23 @@ export default function TransactionsPage() {
       {loading ? (
         <TransactionsSkeleton />
       ) : filtered.length === 0 ? (
-        <div className="text-center py-12 bg-card rounded-xl border border-border/60">
-          <p className="text-muted-foreground mb-4">
-            {filterBudgetId !== 'all' ? 'No hay movimientos en este presupuesto.' : 'No hay movimientos registrados.'}
-          </p>
-          {canEdit && (
-            <Link href="/dashboard/transactions/new">
-              <Button variant="outline" size="sm">Registrar primer movimiento</Button>
-            </Link>
-          )}
+        <div className="bg-card rounded-xl border border-border/60">
+          <EmptyState
+            art="movimientos"
+            title={hasActiveFilters ? 'Ningún movimiento coincide' : 'Todavía no hay movimientos'}
+            description={hasActiveFilters
+              ? 'Probá con otros filtros o limpialos para ver todo el período.'
+              : filterBudgetId !== 'all'
+                ? 'Este presupuesto no tiene movimientos registrados.'
+                : 'Cada gasto o ingreso que registres va a aparecer acá, agrupado por día.'}
+            action={hasActiveFilters ? (
+              <Button variant="outline" size="sm" onClick={clearFilters}>Limpiar filtros</Button>
+            ) : canEdit && (
+              <Link href="/dashboard/transactions/new">
+                <Button variant="outline" size="sm">Registrar primer movimiento</Button>
+              </Link>
+            )}
+          />
         </div>
       ) : (
         <div className={`bg-card rounded-xl border border-border/60 overflow-hidden transition-opacity ${refreshing ? 'opacity-60' : ''}`}>
