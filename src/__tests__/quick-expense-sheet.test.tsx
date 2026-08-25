@@ -91,7 +91,7 @@ describe('QuickExpenseSheet', () => {
     )
     expect(chips[0].textContent).toContain('Gasolina')
     // La primera queda seleccionada, así que guardar es un toque más
-    expect(chips[0].className).toContain('bg-zinc-900')
+    expect(chips[0].className).toContain('bg-foreground')
   })
 
   it('guarda con el presupuesto del período y la fecha local de hoy', async () => {

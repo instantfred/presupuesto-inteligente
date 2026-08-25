@@ -231,7 +231,7 @@ export default function BudgetDetailPage() {
               <FileText className="w-4 h-4 mr-1" /> Ver reporte
             </Button>
           </Link>
-          <span className="text-xs uppercase bg-black text-white px-2 py-1 rounded">
+          <span className="text-xs uppercase bg-foreground text-background px-2 py-1 rounded">
             {budget.frequency === 'monthly' ? 'Mensual' : 'Quincenal'}
           </span>
         </div>

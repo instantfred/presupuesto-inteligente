@@ -239,7 +239,7 @@ export function QuickExpenseSheet({ onClose }: { onClose: () => void }) {
                     onClick={() => { setCategoryId(category.id); manualPick.current = true }}
                     className={`flex items-center gap-1.5 px-3 py-2 rounded-xl border text-sm transition-all ${
                       selected
-                        ? 'border-transparent bg-zinc-900 text-white font-medium'
+                        ? 'border-transparent bg-foreground text-background font-medium'
                         : 'border-border text-muted-foreground hover:border-foreground/30 hover:text-foreground'
                     }`}
                     style={!selected && category.color ? { backgroundColor: `${category.color}18` } : undefined}

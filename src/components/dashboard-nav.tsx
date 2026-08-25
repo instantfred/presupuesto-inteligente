@@ -190,7 +190,7 @@ export function DashboardNav() {
                   href={link.href}
                   className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-all ${
                     active
-                      ? 'bg-zinc-900 text-white font-medium shadow-sm'
+                      ? 'bg-foreground text-background font-medium shadow-sm'
                       : 'text-muted-foreground hover:text-foreground hover:bg-secondary'
                   }`}
                 >

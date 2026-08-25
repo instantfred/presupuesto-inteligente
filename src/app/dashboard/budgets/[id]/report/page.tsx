@@ -292,7 +292,7 @@ export default function BudgetReportPage() {
         <p className="text-sm text-zinc-500 flex items-center gap-1 mt-1">
           <Calendar className="w-3.5 h-3.5" />
           {budget.start_date} a {budget.end_date}
-          <span className="ml-2 text-xs uppercase bg-zinc-900 text-white px-2 py-0.5 rounded">
+          <span className="ml-2 text-xs uppercase bg-foreground text-background px-2 py-0.5 rounded">
             {budget.frequency === 'monthly' ? 'Mensual' : 'Quincenal'}
           </span>
         </p>
