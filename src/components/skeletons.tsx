@@ -1,5 +1,5 @@
 function Bone({ className = '' }: { className?: string }) {
-  return <div className={`animate-pulse rounded-md bg-zinc-200 ${className}`} />
+  return <div className={`animate-pulse rounded-md bg-foreground/10 ${className}`} />
 }
 
 /** Dashboard: hero card + summary cards + envelope cards */
@@ -56,8 +56,8 @@ export function DashboardSkeleton() {
 /** Transactions table rows skeleton */
 export function TransactionsSkeleton() {
   return (
-    <div className="bg-white rounded-xl border border-border/60 overflow-hidden">
-      <div className="px-4 py-2.5 bg-zinc-50 border-b border-border/60">
+    <div className="bg-card rounded-xl border border-border/60 overflow-hidden">
+      <div className="px-4 py-2.5 bg-neutral-soft border-b border-border/60">
         <Bone className="h-3 w-24" />
       </div>
       {[1, 2, 3, 4, 5, 6].map(i => (
@@ -95,7 +95,7 @@ export function CategoriesSkeleton() {
   return (
     <div className="space-y-3">
       {[1, 2, 3].map(i => (
-        <div key={i} className="bg-zinc-50 rounded-lg border p-3">
+        <div key={i} className="bg-neutral-soft rounded-lg border p-3">
           <div className="flex items-center gap-3">
             <Bone className="h-4 w-4 rounded-full" />
             <Bone className="h-4 w-32" />

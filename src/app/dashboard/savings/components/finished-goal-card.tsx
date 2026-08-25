@@ -58,7 +58,7 @@ export function FinishedGoalCard({
   const isArchived = status === 'archived'
 
   return (
-    <Card className={isArchived ? 'opacity-60' : 'bg-emerald-50/50 border-emerald-200/50'}>
+    <Card className={isArchived ? 'opacity-60' : 'surface-positive'}>
       <CardContent className="p-4 space-y-3">
         {/* Header */}
         <div className="flex items-start justify-between">
@@ -66,7 +66,7 @@ export function FinishedGoalCard({
             <h4 className="font-medium text-sm flex items-center gap-2">
               {isArchived
                 ? <Archive className="w-4 h-4 text-muted-foreground shrink-0" />
-                : <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" />
+                : <CheckCircle className="w-4 h-4 text-positive shrink-0" />
               }
               {goal.name}
             </h4>
@@ -109,7 +109,7 @@ export function FinishedGoalCard({
         <div className="space-y-1 ml-6">
           <div className="h-1.5 bg-secondary rounded-full overflow-hidden">
             <div
-              className={`h-full rounded-full ${isArchived ? 'bg-zinc-400' : 'bg-emerald-500'}`}
+              className={`h-full rounded-full ${isArchived ? 'bg-neutral-tone' : 'bg-positive'}`}
               style={{ width: `${percentage}%` }}
             />
           </div>

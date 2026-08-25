@@ -204,7 +204,7 @@ export default function EditTransactionPage() {
             </div>
 
             {(clientError || state?.error) && (
-              <div className="p-3 bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg">{clientError || state?.error}</div>
+              <div className="p-3 border surface-danger text-sm rounded-lg">{clientError || state?.error}</div>
             )}
 
             <Button type="submit" className="w-full" disabled={isPending || !finalCategoryId}>

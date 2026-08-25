@@ -20,22 +20,22 @@ const STATUS_STYLES: Record<Exclude<PaceStatus, 'sin-datos'>, {
   'al-dia': {
     label: 'Vas al día',
     pastLabel: 'Cerró dentro',
-    badge: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400',
-    bar: 'bg-emerald-500',
+    badge: 'surface-positive',
+    bar: 'bg-positive',
     icon: CheckCircle2,
   },
   'ajustado': {
     label: 'Vas ajustado',
     pastLabel: 'Cerró apretado',
-    badge: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400',
-    bar: 'bg-amber-500',
+    badge: 'surface-caution',
+    bar: 'bg-caution',
     icon: TrendingUp,
   },
   'sobre-ritmo': {
     label: 'Vas sobre el ritmo',
     pastLabel: 'Cerró excedido',
-    badge: 'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-400',
-    bar: 'bg-red-500',
+    badge: 'surface-danger',
+    bar: 'bg-danger',
     icon: AlertTriangle,
   },
 }

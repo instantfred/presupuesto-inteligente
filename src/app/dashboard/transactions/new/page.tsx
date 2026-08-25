@@ -78,7 +78,7 @@ export default function NewTransactionPage() {
     return (
       <div className="text-center py-20">
         <h2 className="text-2xl font-bold mb-4">No hay presupuestos activos</h2>
-        <p className="text-zinc-500 mb-6">Necesitas crear un presupuesto antes de registrar movimientos.</p>
+        <p className="text-muted-foreground mb-6">Necesitas crear un presupuesto antes de registrar movimientos.</p>
         <Link href="/dashboard/budgets">
           <Button>Crear mi primer presupuesto</Button>
         </Link>
@@ -90,7 +90,7 @@ export default function NewTransactionPage() {
     return (
       <div className="text-center py-20">
         <h2 className="text-2xl font-bold mb-4">No hay categorías</h2>
-        <p className="text-zinc-500 mb-6">Necesitas crear al menos una categoría (ej. Sueldo, Supermercado).</p>
+        <p className="text-muted-foreground mb-6">Necesitas crear al menos una categoría (ej. Sueldo, Supermercado).</p>
         <Link href="/dashboard/categories">
           <Button>Crear mi primera categoría</Button>
         </Link>
@@ -205,7 +205,7 @@ export default function NewTransactionPage() {
             </div>
 
             {(clientError || state?.error) && (
-              <div className="p-3 bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg">{clientError || state?.error}</div>
+              <div className="p-3 border surface-danger text-sm rounded-lg">{clientError || state?.error}</div>
             )}
 
             <Button type="submit" className="w-full" disabled={isPending}>

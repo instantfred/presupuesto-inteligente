@@ -49,8 +49,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               key={t.id}
               className={`flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg border text-sm font-medium animate-fade-in ${
                 t.type === 'success'
-                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                  : 'bg-red-50 border-red-200 text-red-800'
+                  ? 'surface-positive'
+                  : 'surface-danger'
               }`}
             >
               {t.type === 'success'

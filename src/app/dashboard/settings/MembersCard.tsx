@@ -39,9 +39,9 @@ const roleIcons: Record<string, typeof Crown> = {
 }
 
 const roleColors: Record<string, string> = {
-  admin: 'bg-amber-100 text-amber-800',
-  editor: 'bg-blue-100 text-blue-800',
-  viewer: 'bg-zinc-100 text-zinc-600',
+  admin: 'surface-caution',
+  editor: 'surface-info',
+  viewer: 'surface-neutral',
 }
 
 export function MembersCard({
@@ -110,7 +110,7 @@ export function MembersCard({
                 className="flex items-center gap-3 p-3 rounded-xl bg-secondary/50 group"
               >
                 {/* Avatar */}
-                <div className="h-9 w-9 rounded-full bg-zinc-200 flex items-center justify-center text-sm font-semibold text-zinc-600 shrink-0">
+                <div className="h-9 w-9 rounded-full bg-secondary flex items-center justify-center text-sm font-semibold text-muted-foreground shrink-0">
                   {(member.full_name || member.email || '?').charAt(0).toUpperCase()}
                 </div>
 
@@ -121,7 +121,7 @@ export function MembersCard({
                       {member.full_name || 'Sin nombre'}
                     </span>
                     {isMe && (
-                      <span className="text-[10px] font-medium text-muted-foreground bg-zinc-200 px-1.5 py-0.5 rounded-full shrink-0">
+                      <span className="text-[10px] font-medium text-muted-foreground bg-secondary px-1.5 py-0.5 rounded-full shrink-0">
                         Tú
                       </span>
                     )}
@@ -135,7 +135,7 @@ export function MembersCard({
                     <>
                       <button
                         onClick={() => setEditingRole(editingRole === member.user_id ? null : member.user_id)}
-                        className={`inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-full cursor-pointer transition-colors hover:ring-2 hover:ring-zinc-300 ${roleColors[member.role]}`}
+                        className={`inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-full cursor-pointer transition-colors hover:ring-2 hover:ring-border ${roleColors[member.role]}`}
                       >
                         <RoleIcon className="h-3 w-3" />
                         {roleLabels[member.role]}
@@ -143,7 +143,7 @@ export function MembersCard({
                       </button>
 
                       {editingRole === member.user_id && (
-                        <div className="absolute right-0 top-full mt-1 bg-white border border-border rounded-xl shadow-lg p-1 z-10 min-w-[160px]">
+                        <div className="absolute right-0 top-full mt-1 bg-popover border border-border rounded-xl shadow-lg p-1 z-10 min-w-[160px]">
                           {(['admin', 'editor', 'viewer'] as const).map((r) => {
                             const Icon = roleIcons[r]
                             return (
@@ -191,7 +191,7 @@ export function MembersCard({
 
         {/* Status messages */}
         {(roleState?.success || removeState?.success) && (
-          <div className="p-3 bg-green-50 border border-green-200 text-green-700 text-sm rounded-lg flex items-center gap-2">
+          <div className="p-3 border surface-positive text-sm rounded-lg flex items-center gap-2">
             <CheckCircle className="w-4 h-4 shrink-0" />
             {roleState?.success || removeState?.success}
           </div>
@@ -233,7 +233,7 @@ export function MembersCard({
             </form>
 
             {inviteState?.success && (
-              <div className="mt-3 p-3 bg-green-50 border border-green-200 text-green-700 text-sm rounded-lg flex items-center gap-2">
+              <div className="mt-3 p-3 border surface-positive text-sm rounded-lg flex items-center gap-2">
                 <CheckCircle className="w-4 h-4 shrink-0" />
                 {inviteState.success}
               </div>

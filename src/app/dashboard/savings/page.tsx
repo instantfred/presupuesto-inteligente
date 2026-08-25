@@ -306,7 +306,7 @@ export default function SavingsPage() {
       {completedGoals.length > 0 && (
         <div className="space-y-3">
           <h3 className="text-base font-semibold tracking-tight flex items-center gap-2">
-            <Trophy className="w-4 h-4 text-emerald-600" /> Metas completadas
+            <Trophy className="w-4 h-4 text-positive" /> Metas completadas
           </h3>
           {completedGoals.map(goal => (
             <FinishedGoalCard

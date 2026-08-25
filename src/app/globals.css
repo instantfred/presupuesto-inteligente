@@ -18,6 +18,26 @@
   --color-sidebar-primary: var(--sidebar-primary);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar: var(--sidebar);
+  --color-positive: var(--positive);
+  --color-positive-soft: var(--positive-soft);
+  --color-positive-border: var(--positive-border);
+  --color-positive-foreground: var(--positive-foreground);
+  --color-caution: var(--caution);
+  --color-caution-soft: var(--caution-soft);
+  --color-caution-border: var(--caution-border);
+  --color-caution-foreground: var(--caution-foreground);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-border: var(--danger-border);
+  --color-danger-foreground: var(--danger-foreground);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-info-border: var(--info-border);
+  --color-info-foreground: var(--info-foreground);
+  --color-neutral-tone: var(--neutral-tone);
+  --color-neutral-soft: var(--neutral-soft);
+  --color-neutral-border: var(--neutral-border);
+  --color-neutral-foreground: var(--neutral-foreground);
   --color-chart-5: var(--chart-5);
   --color-chart-4: var(--chart-4);
   --color-chart-3: var(--chart-3);
@@ -67,6 +87,26 @@
   --border: oklch(0.91 0.004 260);
   --input: oklch(0.91 0.004 260);
   --ring: oklch(0.55 0.01 260);
+  --positive: oklch(0.696 0.170 162.5);
+  --positive-soft: oklch(0.950 0.045 163);
+  --positive-border: oklch(0.900 0.080 164);
+  --positive-foreground: oklch(0.480 0.115 165.6);
+  --caution: oklch(0.769 0.188 70.1);
+  --caution-soft: oklch(0.958 0.055 95.6);
+  --caution-border: oklch(0.910 0.110 95.7);
+  --caution-foreground: oklch(0.520 0.150 49);
+  --danger: oklch(0.637 0.237 25.3);
+  --danger-soft: oklch(0.950 0.028 17.7);
+  --danger-border: oklch(0.890 0.058 18.3);
+  --danger-foreground: oklch(0.505 0.213 27.5);
+  --info: oklch(0.623 0.214 259.8);
+  --info-soft: oklch(0.945 0.028 255.6);
+  --info-border: oklch(0.885 0.055 254.1);
+  --info-foreground: oklch(0.488 0.220 264.4);
+  --neutral-tone: oklch(0.552 0.016 285.9);
+  --neutral-soft: oklch(0.960 0.002 286.4);
+  --neutral-border: oklch(0.915 0.004 286.3);
+  --neutral-foreground: oklch(0.442 0.017 285.8);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -99,6 +139,26 @@
   --accent: oklch(0.269 0 0);
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.704 0.191 22.216);
+  --positive: oklch(0.740 0.155 163);
+  --positive-soft: oklch(0.696 0.170 162.5 / 0.16);
+  --positive-border: oklch(0.696 0.170 162.5 / 0.30);
+  --positive-foreground: oklch(0.800 0.150 163);
+  --caution: oklch(0.800 0.170 75);
+  --caution-soft: oklch(0.769 0.188 70.1 / 0.16);
+  --caution-border: oklch(0.769 0.188 70.1 / 0.30);
+  --caution-foreground: oklch(0.850 0.150 82);
+  --danger: oklch(0.680 0.215 24);
+  --danger-soft: oklch(0.637 0.237 25.3 / 0.18);
+  --danger-border: oklch(0.637 0.237 25.3 / 0.32);
+  --danger-foreground: oklch(0.760 0.165 22.5);
+  --info: oklch(0.680 0.180 258);
+  --info-soft: oklch(0.623 0.214 259.8 / 0.20);
+  --info-border: oklch(0.623 0.214 259.8 / 0.34);
+  --info-foreground: oklch(0.780 0.130 256);
+  --neutral-tone: oklch(0.650 0.012 286);
+  --neutral-soft: oklch(1 0 0 / 0.07);
+  --neutral-border: oklch(1 0 0 / 0.13);
+  --neutral-foreground: oklch(0.720 0.014 286.1);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.556 0 0);
@@ -115,6 +175,46 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
+}
+
+/*
+  Tonos semánticos. Cuatro significados —positivo, atención, peligro, neutro—
+  más "info" para lo cumplido/ahorrado, cada uno con su versión clara y oscura.
+  Usá `surface-*` para avisos, chips y tarjetas tintadas (fondo + texto + borde
+  de una sola vez) y `bg-positive` / `text-danger` / `bg-neutral-soft` para
+  piezas sueltas como barras de progreso, íconos o cifras.
+
+  Van sin @layer a propósito: así ganan sobre el `bg-card` de <Card>, que
+  tailwind-merge no sabe que está en conflicto.
+*/
+.surface-positive {
+  background-color: var(--positive-soft);
+  border-color: var(--positive-border);
+  color: var(--positive-foreground);
+}
+
+.surface-caution {
+  background-color: var(--caution-soft);
+  border-color: var(--caution-border);
+  color: var(--caution-foreground);
+}
+
+.surface-danger {
+  background-color: var(--danger-soft);
+  border-color: var(--danger-border);
+  color: var(--danger-foreground);
+}
+
+.surface-info {
+  background-color: var(--info-soft);
+  border-color: var(--info-border);
+  color: var(--info-foreground);
+}
+
+.surface-neutral {
+  background-color: var(--neutral-soft);
+  border-color: var(--neutral-border);
+  color: var(--neutral-foreground);
 }
 
 @keyframes fade-slide-in {

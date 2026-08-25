@@ -44,11 +44,11 @@ export default function ForgotPasswordPage() {
 
         {success ? (
           <div className="space-y-4">
-            <div className="flex flex-col items-center gap-3 bg-emerald-50 text-emerald-800 px-4 py-5 rounded-xl text-center">
-              <Mail className="h-8 w-8 text-emerald-600" />
+            <div className="flex flex-col items-center gap-3 surface-positive px-4 py-5 rounded-xl text-center">
+              <Mail className="h-8 w-8" />
               <div>
                 <p className="font-medium text-sm">¡Correo enviado!</p>
-                <p className="text-xs mt-1 text-emerald-700">
+                <p className="text-xs mt-1 opacity-80">
                   Revisa tu bandeja de entrada y sigue el enlace para restablecer tu contraseña.
                 </p>
               </div>

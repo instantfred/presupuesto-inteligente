@@ -50,7 +50,7 @@ function DeltaBadge({ current, previous, higherIsBetter, format }: {
   const diff = current - previous
   const isFlat = Math.abs(diff) < 0.005
   const good = higherIsBetter ? diff > 0 : diff < 0
-  const color = isFlat ? 'text-muted-foreground' : good ? 'text-green-600' : 'text-red-600'
+  const color = isFlat ? 'text-muted-foreground' : good ? 'text-positive-foreground' : 'text-danger-foreground'
   const Icon = isFlat ? Minus : diff > 0 ? ArrowUpRight : ArrowDownRight
   return (
     <span className={`flex items-center gap-0.5 text-xs font-medium ${color}`}>
@@ -201,10 +201,10 @@ export default function BudgetReportPage() {
   if (!budget) {
     return (
       <div className="space-y-4">
-        <Link href="/dashboard/budgets" className="text-sm text-zinc-500 hover:text-black flex items-center gap-1">
+        <Link href="/dashboard/budgets" className="text-sm text-muted-foreground hover:text-foreground flex items-center gap-1">
           <ArrowLeft className="w-4 h-4" /> Volver a presupuestos
         </Link>
-        <p className="text-center text-zinc-500 py-8">Presupuesto no encontrado.</p>
+        <p className="text-center text-muted-foreground py-8">Presupuesto no encontrado.</p>
       </div>
     )
   }
@@ -270,7 +270,7 @@ export default function BudgetReportPage() {
   return (
     <div className="space-y-6 print:space-y-4">
       <div className="flex items-center justify-between gap-2 print:hidden">
-        <Link href={`/dashboard/budgets/${budgetId}`} className="text-sm text-zinc-500 hover:text-black flex items-center gap-1">
+        <Link href={`/dashboard/budgets/${budgetId}`} className="text-sm text-muted-foreground hover:text-foreground flex items-center gap-1">
           <ArrowLeft className="w-4 h-4" /> Volver al presupuesto
         </Link>
         <div className="flex items-center gap-2">
@@ -289,7 +289,7 @@ export default function BudgetReportPage() {
       <div>
         <p className="text-xs uppercase tracking-widest text-muted-foreground font-medium">Reporte de fin de período</p>
         <h1 className="text-3xl font-bold">{budget.name}</h1>
-        <p className="text-sm text-zinc-500 flex items-center gap-1 mt-1">
+        <p className="text-sm text-muted-foreground flex items-center gap-1 mt-1">
           <Calendar className="w-3.5 h-3.5" />
           {budget.start_date} a {budget.end_date}
           <span className="ml-2 text-xs uppercase bg-foreground text-background px-2 py-0.5 rounded">
@@ -302,20 +302,20 @@ export default function BudgetReportPage() {
       <div className="grid grid-cols-3 gap-4">
         <Card>
           <CardContent className="p-4 text-center">
-            <p className="text-xs text-zinc-500 font-medium">Ingresos</p>
-            <p className="text-lg font-bold text-green-600 tabular-nums">{formatCurrency(totalIncome, currency, decimals)}</p>
+            <p className="text-xs text-muted-foreground font-medium">Ingresos</p>
+            <p className="text-lg font-bold text-positive-foreground tabular-nums">{formatCurrency(totalIncome, currency, decimals)}</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-4 text-center">
-            <p className="text-xs text-zinc-500 font-medium">Gastos</p>
-            <p className="text-lg font-bold text-red-600 tabular-nums">{formatCurrency(totalExpense, currency, decimals)}</p>
+            <p className="text-xs text-muted-foreground font-medium">Gastos</p>
+            <p className="text-lg font-bold text-danger-foreground tabular-nums">{formatCurrency(totalExpense, currency, decimals)}</p>
           </CardContent>
         </Card>
-        <Card className={balance < 0 ? 'border-red-300 bg-red-50' : 'border-green-300 bg-green-50'}>
+        <Card className={balance < 0 ? 'surface-danger' : 'surface-positive'}>
           <CardContent className="p-4 text-center">
-            <p className="text-xs text-zinc-500 font-medium">Balance</p>
-            <p className={`text-lg font-bold tabular-nums ${balance < 0 ? 'text-red-600' : 'text-green-600'}`}>
+            <p className="text-xs text-muted-foreground font-medium">Balance</p>
+            <p className={`text-lg font-bold tabular-nums ${balance < 0 ? 'text-danger-foreground' : 'text-positive-foreground'}`}>
               {formatCurrency(balance, currency, decimals)}
             </p>
           </CardContent>
@@ -340,31 +340,31 @@ export default function BudgetReportPage() {
                   <p className="text-xs text-muted-foreground">metas cumplidas ({compliance}%)</p>
                 </div>
                 {openCount > 0 && (
-                  <span className="text-xs text-amber-600 flex items-center gap-1">
+                  <span className="text-xs text-caution-foreground flex items-center gap-1">
                     <AlertTriangle className="w-3 h-3" /> {openCount} sin cerrar (provisional)
                   </span>
                 )}
               </div>
-              <div className="h-2 bg-zinc-100 rounded-full overflow-hidden">
-                <div className="h-full rounded-full bg-blue-500 transition-all" style={{ width: `${compliance}%` }} />
+              <div className="h-2 bg-neutral-soft rounded-full overflow-hidden">
+                <div className="h-full rounded-full bg-info transition-all" style={{ width: `${compliance}%` }} />
               </div>
               <div className="grid grid-cols-2 gap-4 pt-2">
                 <div className="flex items-center gap-2">
-                  <div className="h-9 w-9 rounded-lg bg-green-100 flex items-center justify-center flex-shrink-0">
-                    <PiggyBank className="w-4 h-4 text-green-600" />
+                  <div className="h-9 w-9 rounded-lg surface-positive flex items-center justify-center flex-shrink-0">
+                    <PiggyBank className="w-4 h-4" />
                   </div>
                   <div>
                     <p className="text-xs text-muted-foreground">Ahorro en sobres</p>
-                    <p className="text-sm font-bold text-green-600 tabular-nums">{formatCurrency(totalSaved, currency, decimals)}</p>
+                    <p className="text-sm font-bold text-positive-foreground tabular-nums">{formatCurrency(totalSaved, currency, decimals)}</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  <div className="h-9 w-9 rounded-lg bg-red-100 flex items-center justify-center flex-shrink-0">
-                    <TrendingDown className="w-4 h-4 text-red-600" />
+                  <div className="h-9 w-9 rounded-lg surface-danger flex items-center justify-center flex-shrink-0">
+                    <TrendingDown className="w-4 h-4" />
                   </div>
                   <div>
                     <p className="text-xs text-muted-foreground">Sobregiro en sobres</p>
-                    <p className="text-sm font-bold text-red-600 tabular-nums">{formatCurrency(totalOverspent, currency, decimals)}</p>
+                    <p className="text-sm font-bold text-danger-foreground tabular-nums">{formatCurrency(totalOverspent, currency, decimals)}</p>
                   </div>
                 </div>
               </div>
@@ -442,19 +442,19 @@ export default function BudgetReportPage() {
                       <div className="flex items-center gap-2 min-w-0">
                         {sub.icon && <span className="text-sm">{sub.icon}</span>}
                         <span className="text-sm font-medium truncate">{sub.name}</span>
-                        {env?.closed && <Lock className="w-3 h-3 text-zinc-400 flex-shrink-0" />}
+                        {env?.closed && <Lock className="w-3 h-3 text-muted-foreground flex-shrink-0" />}
                       </div>
                       <div className="flex items-center gap-4 flex-shrink-0">
                         <span className="text-xs text-muted-foreground tabular-nums hidden sm:inline">
                           {formatCurrency(spent, currency, decimals)} / {formatCurrency(assigned, currency, decimals)}
                         </span>
                         {met ? (
-                          <span className="flex items-center gap-1 text-xs font-semibold text-blue-600 w-28 justify-end">
+                          <span className="flex items-center gap-1 text-xs font-semibold text-info-foreground w-28 justify-end">
                             <CheckCircle2 className="w-3.5 h-3.5" />
                             {available > 0.005 ? `+${formatCurrency(available, currency, decimals)}` : 'Cumplida'}
                           </span>
                         ) : (
-                          <span className="flex items-center gap-1 text-xs font-semibold text-red-600 w-28 justify-end">
+                          <span className="flex items-center gap-1 text-xs font-semibold text-danger-foreground w-28 justify-end">
                             <AlertTriangle className="w-3.5 h-3.5" />
                             {formatCurrency(available, currency, decimals)}
                           </span>
@@ -471,13 +471,13 @@ export default function BudgetReportPage() {
 
       {/* Gasto sin presupuesto */}
       {unbudgetedSpent > 0.005 && (
-        <Card className="border-amber-200 bg-amber-50/50 break-inside-avoid">
+        <Card className="surface-caution break-inside-avoid">
           <CardContent className="p-4 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 text-amber-500" />
-              <span className="text-sm text-amber-800">Gasto en categorías sin sobre asignado</span>
+              <AlertTriangle className="w-4 h-4" />
+              <span className="text-sm">Gasto en categorías sin sobre asignado</span>
             </div>
-            <span className="text-sm font-bold text-amber-700 tabular-nums">{formatCurrency(unbudgetedSpent, currency, decimals)}</span>
+            <span className="text-sm font-bold tabular-nums">{formatCurrency(unbudgetedSpent, currency, decimals)}</span>
           </CardContent>
         </Card>
       )}

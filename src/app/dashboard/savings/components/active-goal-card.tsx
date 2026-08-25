@@ -81,10 +81,10 @@ export function ActiveGoalCard({
   const goalContribs = contributions.filter(c => c.goal_id === goal.id)
   const isContribForm = contributingGoalId === goal.id
 
-  let barColor = 'bg-emerald-500'
-  if (percentage >= 100) barColor = 'bg-emerald-500'
-  else if (percentage >= 60) barColor = 'bg-blue-500'
-  else barColor = 'bg-zinc-400'
+  let barColor = 'bg-positive'
+  if (percentage >= 100) barColor = 'bg-positive'
+  else if (percentage >= 60) barColor = 'bg-info'
+  else barColor = 'bg-neutral-tone'
 
   return (
     <Card>
@@ -149,7 +149,7 @@ export function ActiveGoalCard({
           {canEdit && percentage >= 100 && (
             <Button
               size="sm"
-              className="h-7 text-xs gap-1 bg-emerald-600 hover:bg-emerald-700 text-white"
+              className="h-7 text-xs gap-1 bg-positive text-white hover:bg-positive/90"
               onClick={() => onComplete(goal)}
             >
               <Trophy className="w-3 h-3" />

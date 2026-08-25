@@ -94,7 +94,7 @@ export default function CategoriesPage() {
       
       <div className={`grid gap-6 ${canEdit ? 'md:grid-cols-2' : ''}`}>
         {canEdit && (
-        <Card className={editingCategory ? "border-indigo-500 shadow-md" : ""}>
+        <Card className={editingCategory ? "border-info shadow-md" : ""}>
           <CardHeader>
             <div className="flex justify-between items-center">
               <div>
@@ -139,7 +139,7 @@ export default function CategoriesPage() {
                 <Label htmlFor="color">Color</Label>
                 <div className="flex space-x-2 items-center">
                   <Input id="color" name="color" type="color" className="w-16 p-1 h-10 cursor-pointer" defaultValue={editingCategory?.color || '#6366f1'} />
-                  <span className="text-sm text-zinc-500">Selecciona un color para esta categoría</span>
+                  <span className="text-sm text-muted-foreground">Selecciona un color para esta categoría</span>
                 </div>
               </div>
               <div className="space-y-2">
@@ -153,15 +153,15 @@ export default function CategoriesPage() {
               </div>
 
               {state?.error && (
-                <div className="p-3 bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg">{state.error}</div>
+                <div className="p-3 border surface-danger text-sm rounded-lg">{state.error}</div>
               )}
               {state?.success && (
-                <div className="p-3 bg-green-50 border border-green-200 text-green-700 text-sm rounded-lg flex items-center gap-2">
+                <div className="p-3 border surface-positive text-sm rounded-lg flex items-center gap-2">
                   <CheckCircle className="w-4 h-4" /> {state.success}
                 </div>
               )}
 
-              <Button type="submit" className={`w-full ${editingCategory ? 'bg-indigo-600 hover:bg-indigo-700 text-white' : ''}`} disabled={isPending}>
+              <Button type="submit" className={`w-full ${editingCategory ? 'bg-info text-white hover:bg-info/90' : ''}`} disabled={isPending}>
                 {isPending ? 'Guardando...' : editingCategory ? 'Guardar Cambios' : 'Crear Categoría'}
               </Button>
             </form>
@@ -180,7 +180,7 @@ export default function CategoriesPage() {
             {loading ? (
               <CategoriesSkeleton />
             ) : mainCategories.length === 0 ? (
-              <p className="text-sm text-zinc-500 text-center py-4">{canEdit ? 'No tienes categorías aún. Crea tu primera categoría a la izquierda.' : 'Este grupo no tiene categorías todavía.'}</p>
+              <p className="text-sm text-muted-foreground text-center py-4">{canEdit ? 'No tienes categorías aún. Crea tu primera categoría a la izquierda.' : 'Este grupo no tiene categorías todavía.'}</p>
             ) : (
               <ul className="space-y-3">
                 {mainCategories.map(cat => (
@@ -189,17 +189,17 @@ export default function CategoriesPage() {
                       <div className="flex items-center space-x-3">
                         <div className="w-4 h-4 rounded-full flex-shrink-0" style={{ backgroundColor: cat.color }}></div>
                         <span className="font-medium">{cat.icon && <span className="mr-2">{cat.icon}</span>}{cat.name}</span>
-                        <span className="text-xs font-semibold uppercase text-zinc-400 bg-zinc-200 px-2 py-1 rounded">
+                        <span className="text-xs font-semibold uppercase surface-neutral px-2 py-1 rounded">
                           {cat.type === 'income' ? 'Ingreso' : cat.type === 'expense' ? 'Gasto' : 'Transferencia'}
                         </span>
                       </div>
                       
                       {canEdit && (
                       <div className="flex items-center space-x-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                        <Button variant="ghost" size="icon" className="h-8 w-8 text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50" onClick={() => { setEditingCategory(cat); setSelectedIcon(cat.icon || '') }}>
+                        <Button variant="ghost" size="icon" className="h-8 w-8 text-info-foreground hover:text-info-foreground hover:bg-info-soft" onClick={() => { setEditingCategory(cat); setSelectedIcon(cat.icon || '') }}>
                           <Edit2 className="h-4 w-4" />
                         </Button>
-                        <Button variant="ghost" size="icon" className="h-8 w-8 text-red-600 hover:text-red-800 hover:bg-red-50" onClick={() => handleDelete(cat.id, cat.name)}>
+                        <Button variant="ghost" size="icon" className="h-8 w-8 text-danger-foreground hover:text-danger-foreground hover:bg-danger-soft" onClick={() => handleDelete(cat.id, cat.name)}>
                           <Trash2 className="h-4 w-4" />
                         </Button>
                       </div>
@@ -211,17 +211,17 @@ export default function CategoriesPage() {
                         {categories.filter(sub => sub.parent_id === cat.id).map(sub => (
                           <div key={sub.id} className="flex justify-between items-center text-sm group">
                             <div className="flex items-center space-x-2">
-                              <span className="text-zinc-600">↳ {sub.icon && <span className="mr-1">{sub.icon}</span>}{sub.name}</span>
-                              <span className="text-[10px] uppercase text-zinc-400">
+                              <span className="text-muted-foreground">↳ {sub.icon && <span className="mr-1">{sub.icon}</span>}{sub.name}</span>
+                              <span className="text-[10px] uppercase text-muted-foreground">
                                 {sub.type === 'income' ? 'Ingreso' : sub.type === 'expense' ? 'Gasto' : 'Transferencia'}
                               </span>
                             </div>
                             {canEdit && (
                             <div className="flex items-center space-x-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                              <Button variant="ghost" size="icon" className="h-6 w-6 text-indigo-600 hover:bg-indigo-50" onClick={() => { setEditingCategory(sub); setSelectedIcon(sub.icon || '') }}>
+                              <Button variant="ghost" size="icon" className="h-6 w-6 text-info-foreground hover:bg-info-soft" onClick={() => { setEditingCategory(sub); setSelectedIcon(sub.icon || '') }}>
                                 <Edit2 className="h-3 w-3" />
                               </Button>
-                              <Button variant="ghost" size="icon" className="h-6 w-6 text-red-600 hover:bg-red-50" onClick={() => handleDelete(sub.id, sub.name)}>
+                              <Button variant="ghost" size="icon" className="h-6 w-6 text-danger-foreground hover:bg-danger-soft" onClick={() => handleDelete(sub.id, sub.name)}>
                                 <Trash2 className="h-3 w-3" />
                               </Button>
                             </div>

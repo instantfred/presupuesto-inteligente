@@ -75,10 +75,10 @@ export function SettingsForm({
           </div>
 
           {state?.error && (
-            <div className="p-3 bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg">{state.error}</div>
+            <div className="p-3 border surface-danger text-sm rounded-lg">{state.error}</div>
           )}
           {state?.success && (
-            <div className="p-3 bg-green-50 border border-green-200 text-green-700 text-sm rounded-lg flex items-center gap-2">
+            <div className="p-3 border surface-positive text-sm rounded-lg flex items-center gap-2">
               <CheckCircle className="w-4 h-4" /> {state.success}
             </div>
           )}

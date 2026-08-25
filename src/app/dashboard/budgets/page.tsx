@@ -323,7 +323,7 @@ export default function BudgetsPage() {
                 <p className="text-sm text-destructive bg-destructive/10 px-3 py-2 rounded-lg">{clientError || state?.error}</p>
               )}
               {state?.success && (
-                <p className="text-sm text-emerald-700 bg-emerald-50 px-3 py-2 rounded-lg flex items-center gap-2">
+                <p className="text-sm surface-positive px-3 py-2 rounded-lg flex items-center gap-2">
                   <CheckCircle className="w-4 h-4" /> {state.success}
                 </p>
               )}
@@ -345,7 +345,7 @@ export default function BudgetsPage() {
               {loading ? (
                 <BudgetsSkeleton />
               ) : activeBudgets.length === 0 ? (
-                <p className="text-sm text-zinc-500 text-center py-4">No tienes presupuestos activos.</p>
+                <p className="text-sm text-muted-foreground text-center py-4">No tienes presupuestos activos.</p>
               ) : (
                 <ul className="space-y-2">
                   {activeBudgets.map(b => (

@@ -550,9 +550,9 @@ export default function DashboardPage() {
               <div className="flex items-center gap-2">
                 {envelopes.length > 0 && (
                   <span className={`text-xs font-medium px-2.5 py-1 rounded-full ${
-                    unassigned < 0 ? 'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-400'
-                    : unassigned === 0 ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400'
-                    : 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400'
+                    unassigned < 0 ? 'surface-danger'
+                    : unassigned === 0 ? 'surface-positive'
+                    : 'surface-caution'
                   }`}>
                     {unassigned === 0 ? 'Todo asignado' : `${formatCurrency(unassigned, currency, decimals)} sin asignar`}
                   </span>
@@ -577,7 +577,7 @@ export default function DashboardPage() {
                   </div>
                 ) : tightEnvelopes.length === 0 ? (
                   <p className="flex items-center gap-2 text-sm text-muted-foreground py-1">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <CheckCircle2 className="w-4 h-4 text-positive shrink-0" />
                     Todos tus sobres van holgados por ahora.
                   </p>
                 ) : (
@@ -593,14 +593,14 @@ export default function DashboardPage() {
                               {env.icon && <span>{env.icon}</span>}
                               <span className="truncate font-medium">{env.name}</span>
                             </span>
-                            <span className={`text-xs tabular-nums shrink-0 ${over ? 'text-red-600 font-medium' : 'text-muted-foreground'}`}>
+                            <span className={`text-xs tabular-nums shrink-0 ${over ? 'text-danger-foreground font-medium' : 'text-muted-foreground'}`}>
                               {formatCurrency(env.spent, currency, decimals)} / {formatCurrency(env.assigned, currency, decimals)}
                             </span>
                           </div>
                           <div className="relative">
-                            <div className="h-1.5 bg-zinc-100 dark:bg-zinc-800 rounded-full overflow-hidden">
+                            <div className="h-1.5 bg-neutral-soft rounded-full overflow-hidden">
                               <div
-                                className={`h-full rounded-full ${over ? 'bg-red-500' : percentage >= 80 ? 'bg-amber-500' : 'bg-green-500'}`}
+                                className={`h-full rounded-full ${over ? 'bg-danger' : percentage >= 80 ? 'bg-caution' : 'bg-positive'}`}
                                 style={{ width: `${percentage}%` }}
                               />
                             </div>

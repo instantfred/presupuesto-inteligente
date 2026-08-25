@@ -138,7 +138,7 @@ export function SavingsGoalForm({
             <p className="text-sm text-destructive bg-destructive/10 px-3 py-2 rounded-lg">{formState.error}</p>
           )}
           {formState?.success && (
-            <p className="text-sm text-emerald-700 bg-emerald-50 px-3 py-2 rounded-lg flex items-center gap-2">
+            <p className="text-sm surface-positive px-3 py-2 rounded-lg flex items-center gap-2">
               <CheckCircle className="w-4 h-4" /> {formState.success}
             </p>
           )}

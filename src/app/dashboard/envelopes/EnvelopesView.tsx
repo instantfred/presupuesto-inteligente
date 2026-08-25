@@ -326,20 +326,20 @@ export function EnvelopesView() {
       <div className="grid grid-cols-3 gap-4">
         <Card>
           <CardContent className="p-4 text-center">
-            <p className="text-xs text-zinc-500 font-medium">Ingresos</p>
-            <p className="text-lg font-bold text-green-600">{formatCurrency(totalIncome, currency, decimals)}</p>
+            <p className="text-xs text-muted-foreground font-medium">Ingresos</p>
+            <p className="text-lg font-bold text-positive-foreground">{formatCurrency(totalIncome, currency, decimals)}</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-4 text-center">
-            <p className="text-xs text-zinc-500 font-medium">Asignado</p>
+            <p className="text-xs text-muted-foreground font-medium">Asignado</p>
             <p className="text-lg font-bold">{formatCurrency(totalAssigned, currency, decimals)}</p>
           </CardContent>
         </Card>
-        <Card className={unassigned < 0 ? 'border-red-300 bg-red-50' : unassigned === 0 ? 'border-green-300 bg-green-50' : 'border-amber-300 bg-amber-50'}>
+        <Card className={unassigned < 0 ? 'surface-danger' : unassigned === 0 ? 'surface-positive' : 'surface-caution'}>
           <CardContent className="p-4 text-center">
-            <p className="text-xs text-zinc-500 font-medium">Sin Asignar</p>
-            <p className={`text-lg font-bold ${unassigned < 0 ? 'text-red-600' : unassigned === 0 ? 'text-green-600' : 'text-amber-600'}`}>
+            <p className="text-xs text-muted-foreground font-medium">Sin Asignar</p>
+            <p className={`text-lg font-bold ${unassigned < 0 ? 'text-danger-foreground' : unassigned === 0 ? 'text-positive-foreground' : 'text-caution-foreground'}`}>
               {formatCurrency(unassigned, currency, decimals)}
             </p>
           </CardContent>
@@ -356,7 +356,7 @@ export function EnvelopesView() {
       />
 
       {totalIncome === 0 && (
-        <div className="flex items-center gap-2 p-3 bg-amber-50 border border-amber-200 text-amber-700 text-sm rounded-lg">
+        <div className="flex items-center gap-2 p-3 border surface-caution text-sm rounded-lg">
           <AlertTriangle className="w-4 h-4 flex-shrink-0" />
           <span>
             No hay ingresos registrados en este período.{' '}
@@ -371,8 +371,8 @@ export function EnvelopesView() {
       {subcategories.length === 0 ? (
         <Card>
           <CardContent className="p-8 text-center">
-            <Wallet className="w-12 h-12 mx-auto text-zinc-300 mb-3" />
-            <p className="text-zinc-500 mb-2">No hay subcategorías de gasto para asignar sobres.</p>
+            <Wallet className="w-12 h-12 mx-auto text-muted-foreground/40 mb-3" />
+            <p className="text-muted-foreground mb-2">No hay subcategorías de gasto para asignar sobres.</p>
             {canEdit && (
               <Link href="/dashboard/categories">
                 <Button variant="outline" size="sm">Crear subcategorías</Button>
@@ -412,11 +412,11 @@ export function EnvelopesView() {
                   // si el gasto se mantuvo dentro de lo asignado.
                   const goalMet = isClosed && available >= -0.005
 
-                  let barColor = 'bg-green-500'
-                  if (isClosed) barColor = goalMet ? 'bg-blue-500' : 'bg-red-500'
-                  else if (isOver) barColor = 'bg-red-500'
-                  else if (isMet) barColor = 'bg-blue-500'
-                  else if (percentage >= 80) barColor = 'bg-amber-500'
+                  let barColor = 'bg-positive'
+                  if (isClosed) barColor = goalMet ? 'bg-info' : 'bg-danger'
+                  else if (isOver) barColor = 'bg-danger'
+                  else if (isMet) barColor = 'bg-info'
+                  else if (percentage >= 80) barColor = 'bg-caution'
 
                   const barPulse = !isClosed && (isMet || isOver)
 
@@ -427,7 +427,7 @@ export function EnvelopesView() {
                           {sub.icon && <span className="text-sm">{sub.icon}</span>}
                           <span className="text-sm font-medium">{sub.name}</span>
                           {isClosed && (
-                            <span className="flex items-center gap-1 text-[10px] font-medium uppercase tracking-wide text-zinc-500 bg-zinc-100 px-1.5 py-0.5 rounded-full">
+                            <span className="flex items-center gap-1 text-[10px] font-medium uppercase tracking-wide surface-neutral px-1.5 py-0.5 rounded-full">
                               <Lock className="w-2.5 h-2.5" /> Cerrado
                             </span>
                           )}
@@ -435,44 +435,44 @@ export function EnvelopesView() {
                         <div className="flex items-center gap-2">
                           {isClosed ? (
                             goalMet ? (
-                              <span className="flex items-center gap-1 text-sm font-semibold text-blue-600">
+                              <span className="flex items-center gap-1 text-sm font-semibold text-info-foreground">
                                 <CheckCircle2 className="w-4 h-4" />
                                 Meta cumplida
                               </span>
                             ) : (
-                              <span className="flex items-center gap-1 text-sm font-semibold text-red-600">
+                              <span className="flex items-center gap-1 text-sm font-semibold text-danger-foreground">
                                 <AlertTriangle className="w-4 h-4" />
                                 Meta no cumplida
                               </span>
                             )
                           ) : envelope ? (
                             isMet ? (
-                              <span className="flex items-center gap-1 text-sm font-semibold text-blue-600">
+                              <span className="flex items-center gap-1 text-sm font-semibold text-info-foreground">
                                 <CheckCircle2 className="w-4 h-4" />
                                 Meta cumplida
                               </span>
                             ) : isOver ? (
-                              <span className="flex items-center gap-1 text-sm font-semibold text-red-600">
+                              <span className="flex items-center gap-1 text-sm font-semibold text-danger-foreground">
                                 <AlertTriangle className="w-4 h-4 animate-pulse" />
                                 {formatCurrency(available, currency, decimals)}
                               </span>
                             ) : (
                               <>
-                                <span className="text-sm font-semibold text-zinc-700">
+                                <span className="text-sm font-semibold text-foreground">
                                   {formatCurrency(available, currency, decimals)}
                                 </span>
-                                <span className="text-xs text-zinc-400">disponible</span>
+                                <span className="text-xs text-muted-foreground">disponible</span>
                               </>
                             )
                           ) : spent > 0 ? (
                             <>
-                              <span className="text-sm font-semibold text-amber-600">
+                              <span className="text-sm font-semibold text-caution-foreground">
                                 {formatCurrency(spent, currency, decimals)}
                               </span>
-                              <span className="text-xs text-zinc-400">gastado</span>
+                              <span className="text-xs text-muted-foreground">gastado</span>
                             </>
                           ) : (
-                            <span className="text-xs text-zinc-400">Sin sobre</span>
+                            <span className="text-xs text-muted-foreground">Sin sobre</span>
                           )}
                         </div>
                       </div>
@@ -480,7 +480,7 @@ export function EnvelopesView() {
                       {envelope && assigned > 0 && (
                         <div className="space-y-1">
                           <div className="relative">
-                            <div className={`h-2 bg-zinc-100 dark:bg-zinc-800 rounded-full overflow-hidden ${(isMet || goalMet) ? 'ring-2 ring-blue-500/30' : ''} ${(isOver || (isClosed && !goalMet)) ? 'ring-2 ring-red-500/30' : ''}`}>
+                            <div className={`h-2 bg-neutral-soft rounded-full overflow-hidden ${(isMet || goalMet) ? 'ring-2 ring-info/30' : ''} ${(isOver || (isClosed && !goalMet)) ? 'ring-2 ring-danger/30' : ''}`}>
                               <div
                                 className={`h-full rounded-full transition-all ${barColor} ${barPulse ? 'animate-pulse' : ''}`}
                                 style={{ width: `${Math.min(percentage, 100)}%` }}
@@ -495,18 +495,18 @@ export function EnvelopesView() {
                               />
                             )}
                           </div>
-                          <div className="flex justify-between text-xs text-zinc-500">
+                          <div className="flex justify-between text-xs text-muted-foreground">
                             <span>Gastado: {formatCurrency(spent, currency, decimals)}</span>
                             <span>Asignado: {formatCurrency(assigned, currency, decimals)}</span>
                           </div>
                           {isClosed && goalMet && available > 0.005 && (
-                            <p className="flex items-center gap-1 text-xs font-medium text-blue-600">
+                            <p className="flex items-center gap-1 text-xs font-medium text-info-foreground">
                               <CheckCircle2 className="w-3 h-3" />
                               Cumplida — ahorraste {formatCurrency(available, currency, decimals)}
                             </p>
                           )}
                           {isOver && (
-                            <p className="flex items-center gap-1 text-xs font-medium text-red-600">
+                            <p className="flex items-center gap-1 text-xs font-medium text-danger-foreground">
                               <AlertTriangle className="w-3 h-3" />
                               Sobregiro de {formatCurrency(Math.abs(available), currency, decimals)}
                             </p>
@@ -607,7 +607,7 @@ export function EnvelopesView() {
                               <Button
                                 size="sm"
                                 variant="ghost"
-                                className="h-8 text-red-500 hover:text-red-700 hover:bg-red-50"
+                                className="h-8 text-danger-foreground hover:bg-danger-soft"
                                 onClick={() => handleDeleteEnvelope(envelope.id)}
                               >
                                 <Trash2 className="w-3 h-3" />

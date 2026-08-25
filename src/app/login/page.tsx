@@ -22,7 +22,7 @@ function SessionExpiredBanner() {
   if (!show) return null
 
   return (
-    <div className="p-3 bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded-lg text-center">
+    <div className="p-3 border surface-caution text-sm rounded-lg text-center">
       Tu sesión ha expirado. Inicia sesión nuevamente.
     </div>
   )

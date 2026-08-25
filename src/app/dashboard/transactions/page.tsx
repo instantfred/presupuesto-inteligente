@@ -520,7 +520,7 @@ export default function TransactionsPage() {
                       {canEdit && (
                       <>
                       <Link href={`/dashboard/transactions/${t.id}/edit`}>
-                        <button className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-zinc-100 transition-colors">
+                        <button className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors">
                           <Edit2 className="w-3.5 h-3.5" />
                         </button>
                       </Link>
