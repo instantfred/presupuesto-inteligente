@@ -42,7 +42,7 @@ export function DashboardNav() {
   const pathname = usePathname()
   const [email, setEmail] = useState<string | null>(null)
   const [moreOpen, setMoreOpen] = useState(false)
-  const { canEdit, role } = useMyRole()
+  const { canEdit, role, groupName } = useMyRole()
   const [quickOpen, setQuickOpen] = useState(false)
 
   useEffect(() => {
@@ -170,10 +170,16 @@ export function DashboardNav() {
       {/* Desktop Sidebar */}
       <nav className="hidden md:flex fixed left-0 top-0 bottom-0 w-64 bg-card border-r border-border/50 flex-col p-5">
         <div className="flex items-center gap-2.5 mb-10">
-          <div className="h-9 w-9 bg-zinc-900 rounded-xl flex items-center justify-center overflow-hidden">
+          <div className="h-9 w-9 bg-zinc-900 rounded-xl flex items-center justify-center overflow-hidden shrink-0">
             <Image src="/icon-192.png" alt="Presupuesto" width={36} height={36} className="object-contain" />
           </div>
-          <span className="font-bold text-lg tracking-tight">Presupuesto</span>
+          <div className="min-w-0">
+            <span className="block font-bold text-lg tracking-tight leading-tight">Presupuesto</span>
+            {/* Con más de un presupuesto hace falta saber en cuál estás parado */}
+            {groupName && (
+              <span className="block text-[11px] text-muted-foreground truncate">{groupName}</span>
+            )}
+          </div>
         </div>
 
         {canEdit && (

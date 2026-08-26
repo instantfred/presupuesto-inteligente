@@ -2,6 +2,7 @@ import { createClient } from '@/utils/supabase/server'
 import { redirect } from 'next/navigation'
 import { SettingsForm } from './SettingsForm'
 import { MembersCard } from './MembersCard'
+import { GroupSwitcher, type MyGroup } from './GroupSwitcher'
 import { isGroupAdmin, type Role } from '@/utils/roles'
 
 export default async function SettingsPage() {
@@ -29,6 +30,10 @@ export default async function SettingsPage() {
   const initialDecimals = currentGroup?.decimals ?? 2
   const role = (membersInfo?.role || 'viewer') as Role
 
+  // Todos los presupuestos a los que tiene acceso, para poder cambiarse.
+  const { data: groupsData } = await supabase.rpc('list_my_groups')
+  const groups = (groupsData || []) as MyGroup[]
+
   // Get members with profile info
   let members: any[] = []
   if (groupId) {
@@ -41,6 +46,8 @@ export default async function SettingsPage() {
   return (
     <div className="space-y-6">
       <h2 className="text-2xl font-bold tracking-tight">Configuración</h2>
+
+      {groups.length > 0 && <GroupSwitcher groups={groups} />}
 
       <SettingsForm
         initialCurrency={initialCurrency}

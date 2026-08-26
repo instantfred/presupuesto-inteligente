@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { requireAdmin } from '@/utils/group-context'
+import { INVALID_INVITE_ROLE, isInvitableRole } from '@/utils/roles'
 
 export async function inviteUser(prevState: any, formData: FormData) {
   const email = formData.get('email') as string
@@ -10,6 +11,12 @@ export async function inviteUser(prevState: any, formData: FormData) {
 
   if (!email || !groupId) {
     return { error: 'Datos incompletos.' }
+  }
+
+  // El <select> del formulario sólo ofrece editor y lector, pero la acción es
+  // un endpoint: alguien puede mandar 'admin' a mano.
+  if (!isInvitableRole(role)) {
+    return { error: INVALID_INVITE_ROLE }
   }
 
   // La UI ya esconde el formulario para quien no es admin, pero la acción es
@@ -46,6 +53,10 @@ export async function updateMemberRole(prevState: any, formData: FormData) {
 
   if (!groupId || !userId || !newRole) {
     return { error: 'Datos incompletos.' }
+  }
+
+  if (!isInvitableRole(newRole)) {
+    return { error: INVALID_INVITE_ROLE }
   }
 
   let supabase

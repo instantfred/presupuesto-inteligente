@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { createClient } from '@/utils/supabase/client'
 import { canEdit, isGroupAdmin, type Role } from '@/utils/roles'
 
-type Membership = { groupId: string | null; role: Role | null }
+type Membership = { groupId: string | null; role: Role | null; groupName: string | null }
 
 // El rol no cambia durante la navegación, así que se resuelve una vez por carga
 // de la app y se comparte entre todas las pantallas.
@@ -19,12 +19,13 @@ function fetchMembership(): Promise<Membership> {
       return {
         groupId: membership?.group_id ?? null,
         role: (membership?.role ?? null) as Role | null,
+        groupName: membership?.group_name ?? null,
       }
     })().catch(() => {
       cached = null
       // Sin respuesta asumimos lectura: es mejor esconder un botón de más que
       // mostrar uno que va a fallar contra RLS.
-      return { groupId: null, role: null }
+      return { groupId: null, role: null, groupName: null }
     })
   }
   return cached
@@ -50,6 +51,7 @@ export function useMyRole() {
   return {
     role,
     groupId: membership?.groupId ?? null,
+    groupName: membership?.groupName ?? null,
     canEdit: canEdit(role),
     isAdmin: isGroupAdmin(role),
     loading: membership === null,

@@ -52,7 +52,7 @@ export default function DashboardPage() {
   const [transactions, setTransactions] = useState<any[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   const [envelopes, setEnvelopes] = useState<Envelope[]>([])
-  const { canEdit } = useMyRole()
+  const { canEdit, groupName } = useMyRole()
   const [budgetSelectorOpen, setBudgetSelectorOpen] = useState(false)
   const [monthlyData, setMonthlyData] = useState<{ month: string; ingresos: number; gastos: number }[]>([])
 
@@ -330,6 +330,12 @@ export default function DashboardPage() {
           {/* Period header with switcher */}
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div className="relative">
+              {/* Qué presupuesto se está mirando; el h1 de abajo es el período */}
+              {groupName && (
+                <p className="text-[11px] font-medium uppercase tracking-widest text-muted-foreground mb-0.5">
+                  {groupName}
+                </p>
+              )}
               <button
                 onClick={() => setBudgetSelectorOpen(!budgetSelectorOpen)}
                 className="flex items-center gap-2 group"

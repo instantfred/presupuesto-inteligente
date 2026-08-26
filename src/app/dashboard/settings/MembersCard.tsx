@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { inviteUser, updateMemberRole, removeMember } from '@/app/actions/family'
+import { INVITABLE_ROLES } from '@/utils/roles'
 import { useConfirm } from '@/components/confirm-dialog'
 import {
   UserPlus,
@@ -144,7 +145,7 @@ export function MembersCard({
 
                       {editingRole === member.user_id && (
                         <div className="absolute right-0 top-full mt-1 bg-popover border border-border rounded-xl shadow-lg p-1 z-10 min-w-[160px]">
-                          {(['admin', 'editor', 'viewer'] as const).map((r) => {
+                          {INVITABLE_ROLES.map((r) => {
                             const Icon = roleIcons[r]
                             return (
                               <button

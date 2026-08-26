@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { canEdit, isGroupAdmin, ROLE_LABELS } from '@/utils/roles'
+import { canEdit, isGroupAdmin, isInvitableRole, INVITABLE_ROLES, ROLE_LABELS } from '@/utils/roles'
 
 describe('canEdit', () => {
   it('deja escribir a admin y editor', () => {
@@ -26,6 +26,22 @@ describe('isGroupAdmin', () => {
 describe('ROLE_LABELS', () => {
   it('tiene etiqueta para los tres roles', () => {
     expect(Object.keys(ROLE_LABELS).sort()).toEqual(['admin', 'editor', 'viewer'])
+  })
+})
+
+describe('roles que se le pueden dar a un invitado', () => {
+  it('son editor y lector, nunca administrador', () => {
+    expect(INVITABLE_ROLES).toEqual(['editor', 'viewer'])
+    expect(isInvitableRole('editor')).toBe(true)
+    expect(isInvitableRole('viewer')).toBe(true)
+    expect(isInvitableRole('admin')).toBe(false)
+  })
+
+  it('rechaza basura', () => {
+    expect(isInvitableRole('owner')).toBe(false)
+    expect(isInvitableRole('')).toBe(false)
+    expect(isInvitableRole(null)).toBe(false)
+    expect(isInvitableRole(undefined)).toBe(false)
   })
 })
 
