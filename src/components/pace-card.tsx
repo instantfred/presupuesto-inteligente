@@ -33,7 +33,7 @@ const STATUS_STYLES: Record<Exclude<PaceStatus, 'sin-datos'>, {
   },
   'sobre-ritmo': {
     label: 'Vas sobre el ritmo',
-    pastLabel: 'Cerró excedido',
+    pastLabel: 'Exceso de gastos',
     badge: 'surface-danger',
     bar: 'bg-danger',
     icon: AlertTriangle,
