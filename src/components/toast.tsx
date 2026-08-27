@@ -83,13 +83,21 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <ToastContext value={{ toast }}>
       {children}
-      {/* Toast container */}
+      {/*
+        Toast container. El nav inferior es fixed h-16 con z-50, y esto iba en
+        bottom-4 con el mismo z: quedaba encima y se comía los taps de la
+        navegación mientras durara el toast. Abajo de md se levanta por encima
+        del nav (64px más el área segura del home indicator) y desde md, donde
+        el nav pasa a ser la barra lateral, vuelve a la esquina.
+        pointer-events-none deja que el hueco entre toasts siga siendo tocable;
+        cada tarjeta se los devuelve para su botón de cerrar.
+      */}
       {toasts.length > 0 && (
-        <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm">
+        <div className="fixed inset-x-4 bottom-[calc(4rem+env(safe-area-inset-bottom)+0.75rem)] z-50 flex flex-col items-end gap-2 pointer-events-none md:inset-x-auto md:right-4 md:bottom-4 md:max-w-sm">
           {toasts.map(t => (
             <div
               key={t.id}
-              className={`flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg border text-sm font-medium animate-fade-in ${STYLES[t.type]}`}
+              className={`pointer-events-auto w-full flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg border text-sm font-medium animate-fade-in ${STYLES[t.type]}`}
             >
               <ToastIcon type={t.type} />
               <span className="flex-1">{t.message}</span>
