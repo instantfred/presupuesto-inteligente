@@ -260,6 +260,13 @@ export function EnvelopesView() {
   }, 0)
   const unassigned = totalIncome - totalAssigned
 
+  // Sin asignar manda el color y la etiqueta de la franja de resumen
+  const unassignedTone = unassigned < 0
+    ? { text: 'text-danger-foreground', badge: 'surface-danger', label: 'Sobreasignado' }
+    : unassigned === 0
+      ? { text: 'text-positive-foreground', badge: 'surface-positive', label: 'Cuadrado' }
+      : { text: 'text-caution-foreground', badge: 'surface-caution', label: 'Por asignar' }
+
   const parentCategories = categories.filter(c => c.parent_id === null)
 
   // Sólo el gasto de categorías con sobre, igual que en el dashboard
@@ -331,28 +338,37 @@ export function EnvelopesView() {
         <div className="fixed inset-0 z-10" onClick={() => setPeriodOpen(false)} />
       )}
 
-      {/* Summary bar */}
-      <div className="grid grid-cols-3 gap-4">
-        <Card>
-          <CardContent className="p-4 text-center">
-            <p className="text-xs text-muted-foreground font-medium">Ingresos</p>
-            <p className="text-lg font-bold text-positive-foreground amount">{formatCurrency(totalIncome, currency, decimals)}</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4 text-center">
-            <p className="text-xs text-muted-foreground font-medium">Asignado</p>
-            <p className="text-lg font-bold amount">{formatCurrency(totalAssigned, currency, decimals)}</p>
-          </CardContent>
-        </Card>
-        <Card className={unassigned < 0 ? 'surface-danger' : unassigned === 0 ? 'surface-positive' : 'surface-caution'}>
-          <CardContent className="p-4 text-center">
-            <p className="text-xs text-muted-foreground font-medium">Sin Asignar</p>
-            <p className={`text-lg font-bold amount ${unassigned < 0 ? 'text-danger-foreground' : unassigned === 0 ? 'text-positive-foreground' : 'text-caution-foreground'}`}>
+      {/*
+        Resumen del período. Antes eran tres tarjetas con `p-4` dentro de un
+        `Card` que ya trae `py-4`: el doble padding las volvía enormes y en el
+        teléfono los montos peleaban por ~70px de ancho. Ahora es una sola
+        franja —mismo idioma que PaceCard— con Sin Asignar como cifra
+        protagonista y su estado en un chip; Ingresos y Asignado bajan a datos
+        de apoyo, que es el peso que de verdad tienen.
+      */}
+      <div className="rounded-2xl border border-border/60 bg-card p-4 sm:p-5 sm:flex sm:items-center sm:justify-between sm:gap-6">
+        <div>
+          <p className="text-[11px] font-medium uppercase tracking-widest text-muted-foreground">Sin asignar</p>
+          <div className="flex items-center gap-2.5 mt-1">
+            <p className={`text-2xl font-bold amount leading-none ${unassignedTone.text}`}>
               {formatCurrency(unassigned, currency, decimals)}
             </p>
-          </CardContent>
-        </Card>
+            <span className={`shrink-0 text-[11px] font-medium px-2 py-0.5 rounded-full border ${unassignedTone.badge}`}>
+              {unassignedTone.label}
+            </span>
+          </div>
+        </div>
+
+        <div className="mt-3.5 pt-3.5 border-t border-border/60 grid grid-cols-2 gap-3 sm:mt-0 sm:flex sm:gap-6 sm:pt-0 sm:border-t-0 sm:text-right sm:shrink-0">
+          <div>
+            <p className="text-[11px] text-muted-foreground">Ingresos</p>
+            <p className="text-sm font-semibold amount text-positive-foreground mt-0.5">{formatCurrency(totalIncome, currency, decimals)}</p>
+          </div>
+          <div className="border-l border-border/60 pl-3 sm:border-l-0 sm:pl-0">
+            <p className="text-[11px] text-muted-foreground">Asignado</p>
+            <p className="text-sm font-semibold amount mt-0.5">{formatCurrency(totalAssigned, currency, decimals)}</p>
+          </div>
+        </div>
       </div>
 
       <PaceCard
