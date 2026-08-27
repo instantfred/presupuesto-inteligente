@@ -256,6 +256,24 @@
 }
 
 /*
+  Área segura del iPhone: el notch arriba y el home indicator abajo. Las clases
+  pt-safe y pb-safe ya se usaban en la barra superior y en el nav inferior,
+  pero nunca estuvieron definidas: Tailwind no las generaba y no hacían nada,
+  así que en pantallas con notch la barra quedaba debajo del reloj y los
+  labels del nav pegados al borde. Van como @utility y no como clase suelta
+  para que acepten variantes (md:pb-safe y compañía) si alguna vez hacen falta.
+  El layout las necesita en viewport-fit=cover, que ya está declarado en el
+  viewport de la app.
+*/
+@utility pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/*
   Celebración corta para las buenas noticias: cerrar un sobre que se cumplió,
   completar una meta de ahorro. El ícono entra de golpe, sale un anillo y unas
   chispas se dispersan. Dura menos de un segundo y no bloquea nada.

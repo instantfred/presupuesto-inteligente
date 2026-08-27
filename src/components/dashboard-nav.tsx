@@ -68,13 +68,20 @@ export function DashboardNav() {
   return (
     <>
       {/* Mobile Top Bar */}
-      <header className="fixed top-0 left-0 right-0 bg-card/80 backdrop-blur-xl border-b border-border/50 flex items-center gap-2.5 h-12 md:hidden z-50 px-4 pt-safe">
+      {/*
+        El alto suma el área segura en vez de descontarla: con border-box, un
+        pt-safe sobre h-12 dejaría el logo y el título aplastados contra el
+        borde. Así el contenido conserva sus 3rem y el inset queda arriba,
+        que es justo el offset con el que los separadores de fecha se pegan
+        (top-[calc(3rem+env(safe-area-inset-top))] en Movimientos).
+      */}
+      <header className="fixed top-0 left-0 right-0 bg-card/80 backdrop-blur-xl border-b border-border/50 flex items-center gap-2.5 h-[calc(3rem+env(safe-area-inset-top))] md:hidden z-50 px-4 pt-safe">
         <Image src="/icon-192.png" alt="Presupuesto" width={28} height={28} className="rounded-lg" />
         <span className="font-heading font-bold text-sm tracking-tight">Presupuesto Inteligente</span>
       </header>
 
       {/* Mobile Bottom Navigation */}
-      <nav className="fixed bottom-0 left-0 right-0 bg-card/80 backdrop-blur-xl border-t border-border/50 flex justify-around items-center h-16 md:hidden z-50 px-1 pb-safe">
+      <nav className="fixed bottom-0 left-0 right-0 bg-card/80 backdrop-blur-xl border-t border-border/50 flex justify-around items-center h-[calc(4rem+env(safe-area-inset-bottom))] md:hidden z-50 px-1 pb-safe">
         {mainLinks.map(link => {
           const Icon = link.icon
           const active = isActive(link.href)
