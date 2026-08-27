@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/utils/supabase/client'
 import { Button } from '@/components/ui/button'
 import Link from 'next/link'
-import { PlusCircle, Edit2, Trash2, Filter, AlertTriangle, Download, Search, X, ChevronDown, ChevronUp } from 'lucide-react'
+import { PlusCircle, Edit2, Trash2, Filter, AlertTriangle, Download, Search, X, ChevronDown, ChevronUp, MoreHorizontal } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { formatCurrency, parseAmount } from '@/utils/currency'
 import { requireAuth } from '@/utils/auth-guard'
@@ -30,6 +30,12 @@ type Category = {
   icon: string | null
   type: string
   parent_id: string | null
+}
+
+/** Fila del RPC con la categoría y el presupuesto ya pegados; ver `filtered`. */
+type ListedTransaction = TransactionRow & {
+  categories: Category | null
+  budgets: { name: string } | null
 }
 
 export default function TransactionsPage() {
@@ -60,6 +66,8 @@ export default function TransactionsPage() {
   const [filterDateTo, setFilterDateTo] = useState('')
   const [showFilters, setShowFilters] = useState(false)
   const [deletingIds, setDeletingIds] = useState<Set<string>>(new Set())
+  // El movimiento cuya hoja de acciones está abierta (sólo celular)
+  const [actionsFor, setActionsFor] = useState<ListedTransaction | null>(null)
   const confirm = useConfirm()
   const { toast } = useToast()
   const { canEdit } = useMyRole()
@@ -491,8 +499,22 @@ export default function TransactionsPage() {
                 return (
                   <div
                     key={t.id}
-                    className={`group grid grid-cols-[auto_1fr_auto] sm:grid-cols-[auto_1fr_120px_100px_80px] gap-3 items-center px-4 py-2.5 border-b border-border/30 hover:bg-secondary/60 pressable ${deletingIds.has(t.id) ? 'animate-fade-out' : 'animate-fade-in'}`}
+                    className={`group relative grid grid-cols-[auto_1fr_auto_auto] gap-2 sm:grid-cols-[auto_1fr_120px_100px_80px] sm:gap-3 items-center px-4 py-2.5 border-b border-border/30 hover:bg-secondary/60 pressable ${deletingIds.has(t.id) ? 'animate-fade-out' : 'animate-fade-in'}`}
                   >
+                    {/*
+                      En celular la fila entera lleva a editar. Va como link
+                      estirado y no como onClick en el div para que siga siendo
+                      un enlace de verdad: se puede enfocar con teclado, abrir
+                      en otra pestaña y el lector de pantalla lo anuncia. El
+                      botón de acciones se pone por encima con z-10.
+                    */}
+                    {canEdit && (
+                      <Link
+                        href={`/dashboard/transactions/${t.id}/edit`}
+                        className="absolute inset-0 sm:hidden"
+                        aria-label={`Editar ${t.detail || t.categories?.name || 'movimiento'}`}
+                      />
+                    )}
                     <CategoryChip
                       icon={t.categories?.icon ?? null}
                       color={parentColor}
@@ -540,24 +562,22 @@ export default function TransactionsPage() {
                       )}
                     </div>
 
-                    {/* Mobile: amount already shown, add swipe actions via tap */}
-                    <div className="flex sm:hidden items-center gap-1">
-                      {canEdit && (
-                      <>
-                      <Link href={`/dashboard/transactions/${t.id}/edit`}>
-                        <button className="p-1.5 rounded-md text-muted-foreground hover:text-foreground">
-                          <Edit2 className="w-3.5 h-3.5" />
-                        </button>
-                      </Link>
+                    {/*
+                      Antes acá iban lápiz y basurero: cuatro elementos en una
+                      grilla de tres columnas, así que los iconos se caían a un
+                      segundo renglón. Ahora es un solo botón —el borrar vive en
+                      la hoja, a un paso de distancia— y el detalle gana el
+                      ancho que ocupaban.
+                    */}
+                    {canEdit && (
                       <button
-                        className="p-1.5 rounded-md text-muted-foreground/40 hover:text-destructive"
-                        onClick={() => handleDelete(t)}
+                        className="relative z-10 flex sm:hidden items-center justify-center -mr-1.5 p-1.5 rounded-md text-muted-foreground"
+                        onClick={() => setActionsFor(t)}
+                        aria-label="Acciones del movimiento"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <MoreHorizontal className="w-4 h-4" />
                       </button>
-                      </>
-                      )}
-                    </div>
+                    )}
                   </div>
                 )
               })}
@@ -588,6 +608,59 @@ export default function TransactionsPage() {
                 -{formatCurrency(summary.expense, currency, decimals)}
               </span>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/*
+        Hoja de acciones del movimiento (sólo celular). Mismo idioma que la
+        hoja de "Más" del nav: fondo oscurecido que cierra al toque, panel
+        pegado abajo con el tirador. Editar también está en el tap de la fila,
+        pero repetirlo acá evita que quien abra la hoja tenga que cerrarla para
+        llegar a lo más común.
+      */}
+      {actionsFor && (
+        <div className="fixed inset-0 z-[60] sm:hidden" onClick={() => setActionsFor(null)}>
+          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
+          <div
+            className="absolute bottom-0 left-0 right-0 bg-card rounded-t-3xl p-5 pb-10 space-y-1 animate-in slide-in-from-bottom duration-200"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="w-10 h-1 bg-border rounded-full mx-auto mb-4" />
+
+            <div className="px-3.5 pb-3 mb-2 border-b border-border/50">
+              <p className="text-sm font-medium truncate">
+                {actionsFor.detail || actionsFor.categories?.name || 'Sin detalle'}
+              </p>
+              <p className="text-xs text-muted-foreground truncate">
+                {actionsFor.categories?.name}
+                {' · '}
+                <span className="amount">
+                  {actionsFor.type === 'income' ? '+' : '-'}
+                  {formatCurrency(parseAmount(actionsFor.amount), currency, decimals)}
+                </span>
+              </p>
+            </div>
+
+            <Link
+              href={`/dashboard/transactions/${actionsFor.id}/edit`}
+              onClick={() => setActionsFor(null)}
+              className="flex items-center gap-3 p-3.5 rounded-xl text-muted-foreground hover:bg-secondary/50 pressable"
+            >
+              <Edit2 className="h-5 w-5" />
+              Editar
+            </Link>
+            <button
+              className="flex items-center gap-3 p-3.5 rounded-xl text-danger-foreground hover:bg-danger-soft w-full pressable"
+              onClick={() => {
+                const t = actionsFor
+                setActionsFor(null)
+                handleDelete(t)
+              }}
+            >
+              <Trash2 className="h-5 w-5" />
+              Eliminar
+            </button>
           </div>
         </div>
       )}
