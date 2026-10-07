@@ -10,19 +10,17 @@ import {
   Wallet,
   LayoutDashboard,
   ListPlus,
-  PlusCircle,
   Target,
   Settings,
   LogOut,
   MoreHorizontal,
   PieChart,
-  X,
   Eye,
-  Zap,
 } from 'lucide-react'
 import { ThemeToggle, ThemeToggleMobile } from '@/components/theme-toggle'
 import { useMyRole } from '@/hooks/use-my-role'
-import { QuickExpenseSheet } from '@/components/quick-expense-sheet'
+import { QuickTransactionSheet } from '@/components/quick-transaction-sheet'
+import { QuickActions } from '@/components/quick-actions'
 
 const mainLinks = [
   { href: '/dashboard', label: 'Resumen', icon: LayoutDashboard },
@@ -43,7 +41,7 @@ export function DashboardNav() {
   const [email, setEmail] = useState<string | null>(null)
   const [moreOpen, setMoreOpen] = useState(false)
   const { canEdit, role, groupName } = useMyRole()
-  const [quickOpen, setQuickOpen] = useState(false)
+  const [quickType, setQuickType] = useState<'expense' | 'income' | null>(null)
 
   useEffect(() => {
     async function loadUser() {
@@ -102,13 +100,7 @@ export function DashboardNav() {
         {/* FAB — captura rápida; sólo si el rol permite escribir */}
         {canEdit && (
           <div className="relative -top-4">
-            <button
-              onClick={() => setQuickOpen(true)}
-              aria-label="Gasto rápido"
-              className="flex items-center justify-center h-13 w-13 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-zinc-950 shadow-lg shadow-orange-500/30 hover:scale-105 active:scale-95 transition-transform"
-            >
-              <PlusCircle className="h-6 w-6" />
-            </button>
+            <QuickActions onSelect={setQuickType} />
           </div>
         )}
 
@@ -190,12 +182,7 @@ export function DashboardNav() {
         </div>
 
         {canEdit && (
-          <button
-            onClick={() => setQuickOpen(true)}
-            className="flex items-center gap-3 px-3 py-2.5 mb-3 rounded-xl text-sm font-semibold bg-gradient-to-r from-amber-400 to-orange-500 text-zinc-950 shadow-sm shadow-orange-500/25 hover:from-amber-300 hover:to-orange-400 transition-colors"
-          >
-            <Zap className="h-[18px] w-[18px]" /> Gasto rápido
-          </button>
+          <QuickActions desktop onSelect={setQuickType} />
         )}
 
         <div className="flex flex-col gap-1 flex-1">
@@ -244,7 +231,7 @@ export function DashboardNav() {
         </div>
       </nav>
 
-      {quickOpen && <QuickExpenseSheet onClose={() => setQuickOpen(false)} />}
+      {canEdit && quickType && <QuickTransactionSheet key={quickType} type={quickType} onClose={() => setQuickType(null)} />}
     </>
   )
 }

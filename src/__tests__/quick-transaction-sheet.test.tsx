@@ -1,10 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { ToastProvider } from '@/components/toast'
+import type { QuickCategory } from '@/utils/quick-categories'
 
 const quickAddTransaction = vi.fn()
 const rpc = vi.fn()
 const from = vi.fn()
+const eq = vi.fn()
 
 vi.mock('@/app/actions/transactions', () => ({
   quickAddTransaction: (...args: any[]) => quickAddTransaction(...args),
@@ -14,14 +16,14 @@ vi.mock('@/utils/supabase/client', () => ({
   createClient: () => ({ rpc, from }),
 }))
 
-const { QuickExpenseSheet } = await import('@/components/quick-expense-sheet')
+const { QuickTransactionSheet } = await import('@/components/quick-transaction-sheet')
 
 const BUDGETS = [
   { id: 'budget-actual', name: 'Agosto 2026', start_date: '2026-08-01', end_date: '2026-08-31' },
   { id: 'budget-viejo', name: 'Julio 2026', start_date: '2026-07-01', end_date: '2026-07-31' },
 ]
 
-const CATEGORIES = [
+const CATEGORIES: QuickCategory[] = [
   { id: 'cat-super', name: 'Supermercado', color: '#f00', icon: '🛒', type: 'expense', parent_id: 'cat-casa' },
   { id: 'cat-gas', name: 'Gasolina', color: '#00f', icon: '⛽', type: 'expense', parent_id: 'cat-casa' },
   { id: 'cat-casa', name: 'Casa', color: '#0f0', icon: null, type: 'expense', parent_id: null },
@@ -48,7 +50,7 @@ function mockSupabase({
     const result = table === 'budgets' ? budgets : categories
     const builder: any = {
       select: () => builder,
-      eq: () => builder,
+      eq: (...args: unknown[]) => { eq(...args); return builder },
       order: () => Promise.resolve({ data: result }),
       then: (resolve: any) => Promise.resolve({ data: result }).then(resolve),
     }
@@ -56,20 +58,65 @@ function mockSupabase({
   })
 }
 
-function renderSheet(onClose = vi.fn()) {
+function renderSheet(onClose = vi.fn(), type: 'expense' | 'income' = 'expense') {
   render(
     <ToastProvider>
-      <QuickExpenseSheet onClose={onClose} />
+      <QuickTransactionSheet type={type} onClose={onClose} />
     </ToastProvider>
   )
   return onClose
 }
 
-describe('QuickExpenseSheet', () => {
+describe('QuickTransactionSheet', () => {
+  it('guarda ingresos con sus categorías, presupuesto actual y fecha local', async () => {
+    quickAddTransaction.mockResolvedValue({ success: true })
+    mockSupabase({ categories: [
+      { id: 'cat-sueldo', name: 'Sueldo', color: '#0f0', icon: '💵', type: 'income', parent_id: null },
+    ] })
+    const onClose = renderSheet(vi.fn(), 'income')
+
+    expect(await screen.findByText('Ingreso rápido')).toBeInTheDocument()
+    await screen.findByText('Sueldo')
+    expect(eq).toHaveBeenCalledWith('type', 'income')
+    expect(rpc).not.toHaveBeenCalledWith('frequent_expense_categories', expect.anything())
+    fireEvent.change(screen.getByLabelText('Monto'), { target: { value: '25000' } })
+    fireEvent.change(screen.getByLabelText('Detalle (opcional)'), { target: { value: 'Venta de hoy' } })
+    fireEvent.click(screen.getByText('Guardar ingreso'))
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled())
+    expect(Object.fromEntries((quickAddTransaction.mock.calls[0][1] as FormData).entries())).toEqual({
+      amount: '25000', categoryId: 'cat-sueldo', budgetId: 'budget-actual',
+      date: '2026-08-20', type: 'income', detail: 'Venta de hoy',
+    })
+    expect(screen.getByText('Ingreso registrado')).toBeInTheDocument()
+  })
+
+  it('consulta sugerencias del historial de ingresos', async () => {
+    mockSupabase({ categories: [
+      { id: 'cat-ventas', name: 'Ventas', color: null, icon: null, type: 'income', parent_id: null },
+    ], suggestion: { category_id: 'cat-ventas', sample_detail: 'Venta diaria' } })
+    renderSheet(vi.fn(), 'income')
+    await screen.findByText('Ventas')
+    fireEvent.change(screen.getByLabelText('Detalle (opcional)'), { target: { value: 'Venta diaria' } })
+    expect(await screen.findByText(/Como «Venta diaria»/)).toBeInTheDocument()
+    expect(rpc).toHaveBeenCalledWith('suggest_category_for_detail', {
+      p_group_id: 'group-1', p_detail: 'Venta diaria', p_type: 'income',
+    })
+  })
+
+  it('sin categorías de ingreso ofrece crearlas', async () => {
+    mockSupabase({ categories: [] })
+    renderSheet(vi.fn(), 'income')
+    expect(await screen.findByText('No hay categorías de ingreso todavía.')).toBeInTheDocument()
+    expect(screen.getByText('Crear categorías')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Monto')).not.toBeInTheDocument()
+  })
+
   beforeEach(() => {
     quickAddTransaction.mockReset()
     rpc.mockReset()
     from.mockReset()
+    eq.mockReset()
     // 20 de agosto de 2026, 20:30 en Costa Rica (ya es día 21 en UTC).
     // shouldAdvanceTime deja correr las promesas con el reloj congelado.
     vi.useFakeTimers({ shouldAdvanceTime: true })
