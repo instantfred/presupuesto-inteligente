@@ -12,9 +12,17 @@ import { PageSkeleton } from '@/components/skeletons'
 import { ReadOnlyNotice } from '@/components/read-only-notice'
 import { useMyRole } from '@/hooks/use-my-role'
 import { todayLocal } from '@/utils/date'
+import { useRouter } from 'next/navigation'
+import { useToast } from '@/components/toast'
+import { EnvelopePreview } from '@/components/envelope-preview'
+import { notifyTransactionsChanged } from '@/hooks/use-transactions-changed'
 
 export default function NewTransactionPage() {
   const [state, formAction, isPending] = useActionState(createTransaction, null)
+  const router = useRouter()
+  const { toast } = useToast()
+  const [selectedBudgetId, setSelectedBudgetId] = useState('')
+  const [amount, setAmount] = useState('')
   const [budgets, setBudgets] = useState<any[]>([])
   const [categories, setCategories] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
@@ -40,11 +48,19 @@ export default function NewTransactionPage() {
       ])
 
       setBudgets(budgetsRes.data || [])
+      setSelectedBudgetId(budgetsRes.data?.[0]?.id || '')
       setCategories(categoriesRes.data || [])
       setLoading(false)
     }
     loadData()
   }, [])
+
+  useEffect(() => {
+    if (!state?.success) return
+    toast(state.feedback.message, state.feedback.type)
+    notifyTransactionsChanged()
+    router.push('/dashboard/transactions')
+  }, [state, toast, router])
 
   const filteredMainCategories = categories.filter(c => c.type === selectedType && !c.parent_id)
   const filteredSubCategories = categories.filter(c => c.parent_id === selectedMainCategory)
@@ -145,13 +161,13 @@ export default function NewTransactionPage() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="amount">Monto</Label>
-                <Input id="amount" name="amount" type="number" step="0.01" min="0" required placeholder="0.00" />
+                <Input id="amount" name="amount" type="number" step="0.01" min="0" required placeholder="0.00" value={amount} onChange={e => setAmount(e.target.value)} />
               </div>
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="budgetId">Presupuesto</Label>
-              <select id="budgetId" name="budgetId" required>
+              <select id="budgetId" name="budgetId" required value={selectedBudgetId} onChange={e => setSelectedBudgetId(e.target.value)}>
                 {budgets.map((b: any) => (
                   <option key={b.id} value={b.id}>{b.name} ({b.start_date} → {b.end_date})</option>
                 ))}
@@ -194,6 +210,8 @@ export default function NewTransactionPage() {
               </div>
             </div>
 
+            {selectedType === 'expense' && <EnvelopePreview budgetId={selectedBudgetId} categoryId={finalCategoryId} amount={amount} />}
+
             <div className="space-y-2">
               <Label htmlFor="date">Fecha</Label>
               <Input id="date" name="date" type="date" required defaultValue={today} />
@@ -208,7 +226,7 @@ export default function NewTransactionPage() {
               <div className="p-3 border surface-danger text-sm rounded-lg">{clientError || state?.error}</div>
             )}
 
-            <Button type="submit" className="w-full" disabled={isPending}>
+            <Button type="submit" className="w-full" disabled={isPending || !!state?.success}>
               {isPending ? 'Guardando...' : 'Guardar Movimiento'}
             </Button>
           </form>

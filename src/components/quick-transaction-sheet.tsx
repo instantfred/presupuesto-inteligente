@@ -20,6 +20,7 @@ import {
   type CategorySuggestion,
 } from '@/utils/suggest-category'
 import { notifyTransactionsChanged } from '@/hooks/use-transactions-changed'
+import { EnvelopePreview } from '@/components/envelope-preview'
 
 type Budget = {
   id: string
@@ -177,7 +178,7 @@ export function QuickTransactionSheet({ type, onClose }: { type: 'expense' | 'in
     }
 
     notifyTransactionsChanged()
-    toast(isIncome ? 'Ingreso registrado' : 'Gasto registrado')
+    toast(result.feedback?.message ?? (isIncome ? 'Ingreso registrado' : 'Gasto registrado'), result.feedback?.type ?? 'success')
     onClose()
   }
 
@@ -262,6 +263,8 @@ export function QuickTransactionSheet({ type, onClose }: { type: 'expense' | 'in
                 )
               })}
             </div>
+
+            {!isIncome && <EnvelopePreview budgetId={budget.id} categoryId={categoryId} amount={amount} />}
 
             <Input
               aria-label="Detalle (opcional)"

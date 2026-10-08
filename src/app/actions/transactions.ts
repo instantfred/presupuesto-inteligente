@@ -3,6 +3,8 @@
 import { revalidatePath } from 'next/cache'
 import { requireEditor } from '@/utils/group-context'
 import { redirect } from 'next/navigation'
+import { readEnvelopeBalance } from '@/utils/envelope-balance-server'
+import { expenseFeedback, type TransactionFeedback } from '@/utils/envelope-feedback'
 
 type TransactionInput = {
   amount: string
@@ -15,7 +17,8 @@ type TransactionInput = {
 
 /** Inserta el movimiento; lo comparten el formulario completo y la captura rápida. */
 async function insertTransaction(input: TransactionInput) {
-  const { groupId, supabase } = await requireEditor()
+  const context = await requireEditor()
+  const { groupId, supabase } = context
 
   const { error } = await supabase.from('transactions').insert([
     {
@@ -30,6 +33,19 @@ async function insertTransaction(input: TransactionInput) {
   ])
 
   if (error) throw new Error(`Error de base de datos: ${error.message}`)
+
+  // El registro ya está guardado: fallar al consultar el sobre nunca debe
+  // reportar un error de guardado que invite a duplicar el movimiento.
+  let feedback: TransactionFeedback = { message: input.type === 'income' ? 'Ingreso registrado' : 'Gasto registrado', type: 'success' }
+  if (input.type === 'expense') {
+    try {
+      const balance = await readEnvelopeBalance(context, input.budgetId, input.categoryId)
+      feedback = expenseFeedback(balance, parseFloat(input.amount))
+    } catch {
+      feedback = { message: 'Gasto registrado. No se pudo verificar el estado del sobre.', type: 'warning' }
+    }
+  }
+  return feedback
 }
 
 function readTransactionInput(formData: FormData): TransactionInput | null {
@@ -54,15 +70,20 @@ export async function createTransaction(prevState: any, formData: FormData) {
     return { error: 'Todos los campos obligatorios deben estar llenos.' }
   }
 
+  const amount = Number(input.amount)
+  if (!Number.isFinite(amount) || amount <= 0) return { error: 'El monto debe ser mayor a 0.' }
+  if (!['income', 'expense'].includes(input.type)) return { error: 'Tipo de movimiento inválido.' }
+
+  let feedback: TransactionFeedback
   try {
-    await insertTransaction(input)
+    feedback = await insertTransaction(input)
   } catch (error: any) {
     return { error: error.message }
   }
 
   revalidatePath('/dashboard/transactions')
   revalidatePath('/dashboard')
-  redirect('/dashboard/transactions')
+  return { success: true, feedback }
 }
 
 /**
@@ -76,19 +97,21 @@ export async function quickAddTransaction(prevState: any, formData: FormData) {
   }
 
   const amount = parseFloat(input.amount)
-  if (isNaN(amount) || amount <= 0) {
+  if (!Number.isFinite(amount) || amount <= 0) {
     return { error: 'El monto debe ser mayor a 0.' }
   }
 
+  if (!['income', 'expense'].includes(input.type)) return { error: 'Tipo de movimiento inválido.' }
+  let feedback: TransactionFeedback
   try {
-    await insertTransaction(input)
+    feedback = await insertTransaction(input)
   } catch (error: any) {
     return { error: error.message }
   }
 
   revalidatePath('/dashboard/transactions')
   revalidatePath('/dashboard')
-  return { success: true }
+  return { success: true, feedback }
 }
 
 export async function updateTransaction(prevState: any, formData: FormData) {

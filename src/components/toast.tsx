@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useState } from 'react'
 import { CheckCircle, AlertTriangle, X, PartyPopper } from 'lucide-react'
 
-type ToastType = 'success' | 'error' | 'celebrate'
+type ToastType = 'success' | 'error' | 'celebrate' | 'warning'
 
 type Toast = {
   id: number
@@ -27,6 +27,7 @@ const STYLES: Record<ToastType, string> = {
   success: 'surface-positive',
   celebrate: 'surface-positive',
   error: 'surface-danger',
+  warning: 'surface-caution',
 }
 
 // Ángulos y distancias fijos: con Math.random() cada render daría un resultado
@@ -41,7 +42,7 @@ const SPARKS = [
 ]
 
 function ToastIcon({ type }: { type: ToastType }) {
-  if (type === 'error') return <AlertTriangle className="w-4 h-4 shrink-0" />
+  if (type === 'error' || type === 'warning') return <AlertTriangle className="w-4 h-4 shrink-0" />
   if (type === 'success') return <CheckCircle className="w-4 h-4 shrink-0" />
 
   return (
@@ -73,7 +74,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     setToasts(prev => [...prev, { id, message, type }])
     setTimeout(() => {
       setToasts(prev => prev.filter(t => t.id !== id))
-    }, 4000)
+    }, type === 'warning' || type === 'error' ? 8000 : 4000)
   }, [])
 
   const dismiss = useCallback((id: number) => {
@@ -97,11 +98,13 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           {toasts.map(t => (
             <div
               key={t.id}
+              role="status"
+              aria-live="polite"
               className={`pointer-events-auto w-full flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg border text-sm font-medium animate-fade-in ${STYLES[t.type]}`}
             >
               <ToastIcon type={t.type} />
               <span className="flex-1">{t.message}</span>
-              <button onClick={() => dismiss(t.id)} className="shrink-0 opacity-50 hover:opacity-100 transition-opacity">
+              <button aria-label="Cerrar aviso" onClick={() => dismiss(t.id)} className="shrink-0 opacity-50 hover:opacity-100 transition-opacity">
                 <X className="w-3.5 h-3.5" />
               </button>
             </div>

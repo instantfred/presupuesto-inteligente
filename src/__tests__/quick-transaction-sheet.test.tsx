@@ -7,6 +7,11 @@ const quickAddTransaction = vi.fn()
 const rpc = vi.fn()
 const from = vi.fn()
 const eq = vi.fn()
+const getEnvelopeBalance = vi.fn()
+
+vi.mock('@/app/actions/envelope-balance', () => ({
+  getEnvelopeBalance: (...args: unknown[]) => getEnvelopeBalance(...args),
+}))
 
 vi.mock('@/app/actions/transactions', () => ({
   quickAddTransaction: (...args: any[]) => quickAddTransaction(...args),
@@ -117,6 +122,7 @@ describe('QuickTransactionSheet', () => {
     rpc.mockReset()
     from.mockReset()
     eq.mockReset()
+    getEnvelopeBalance.mockReset().mockResolvedValue({ balance: null })
     // 20 de agosto de 2026, 20:30 en Costa Rica (ya es día 21 en UTC).
     // shouldAdvanceTime deja correr las promesas con el reloj congelado.
     vi.useFakeTimers({ shouldAdvanceTime: true })
@@ -179,6 +185,23 @@ describe('QuickTransactionSheet', () => {
     fireEvent.click(screen.getByText('Guardar gasto'))
     expect(await screen.findByText('El monto debe ser mayor a 0.')).toBeInTheDocument()
     expect(quickAddTransaction).not.toHaveBeenCalled()
+  })
+
+  it('muestra la proyección y el aviso del sobre tras guardar un gasto', async () => {
+    getEnvelopeBalance.mockResolvedValue({ balance: {
+      name: 'Gasolina', assigned: 100, spent: 70, closed: false, currency: 'CRC', decimals: 0,
+    } })
+    quickAddTransaction.mockResolvedValue({ success: true, feedback: {
+      message: 'Gasto registrado. Gasolina: consumiste el 80%; quedan ₡20.', type: 'warning',
+    } })
+    mockSupabase()
+    const onClose = renderSheet()
+    await screen.findByText('Sobre: Gasolina')
+    fireEvent.change(screen.getByLabelText('Monto'), { target: { value: '10' } })
+    expect(screen.getByText(/Con este gasto quedarían/)).toBeInTheDocument()
+    fireEvent.click(screen.getByText('Guardar gasto'))
+    expect(await screen.findByText(/consumiste el 80%/)).toBeInTheDocument()
+    expect(onClose).toHaveBeenCalled()
   })
 
   it('muestra el error del servidor y deja la hoja abierta', async () => {
