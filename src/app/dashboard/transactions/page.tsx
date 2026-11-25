@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { Suspense, useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { createClient } from '@/utils/supabase/client'
 import { Button } from '@/components/ui/button'
 import Link from 'next/link'
@@ -39,6 +40,21 @@ type ListedTransaction = TransactionRow & {
 }
 
 export default function TransactionsPage() {
+  return <Suspense fallback={<TransactionsSkeleton />}><TransactionsRoute /></Suspense>
+}
+
+function TransactionsRoute() {
+  const params = useSearchParams()
+  const budget = params.get('budget') || ''
+  const category = params.get('category') || 'all'
+  const type = params.get('type') || 'all'
+  return <TransactionsView key={JSON.stringify([budget, category, type])}
+    initialBudget={budget} initialCategory={category} initialType={type} />
+}
+
+function TransactionsView({ initialBudget, initialCategory, initialType }: {
+  initialBudget: string; initialCategory: string; initialType: string
+}) {
   const [groupId, setGroupId] = useState<string | null>(null)
   const [rows, setRows] = useState<TransactionRow[]>([])
   const [summary, setSummary] = useState({ count: 0, income: 0, expense: 0 })
@@ -56,15 +72,15 @@ export default function TransactionsPage() {
   const [currency, setCurrency] = useState('USD')
   const [decimals, setDecimals] = useState(2)
   const [loadError, setLoadError] = useState<string | null>(null)
-  const [filterBudgetId, setFilterBudgetId] = useState<string>('all')
-  const [filterType, setFilterType] = useState<string>('all')
-  const [filterCategoryId, setFilterCategoryId] = useState<string>('all')
+  const [filterBudgetId, setFilterBudgetId] = useState(initialBudget || 'all')
+  const [filterType, setFilterType] = useState(['income', 'expense'].includes(initialType) ? initialType : 'all')
+  const [filterCategoryId, setFilterCategoryId] = useState(initialCategory)
   const [filterSearch, setFilterSearch] = useState('')
   // El texto se manda al servidor con retardo para no consultar por tecla
   const [searchTerm, setSearchTerm] = useState('')
   const [filterDateFrom, setFilterDateFrom] = useState('')
   const [filterDateTo, setFilterDateTo] = useState('')
-  const [showFilters, setShowFilters] = useState(false)
+  const [showFilters, setShowFilters] = useState(initialCategory !== 'all' || initialType !== 'all')
   const [deletingIds, setDeletingIds] = useState<Set<string>>(new Set())
   // El movimiento cuya hoja de acciones está abierta (sólo celular)
   const [actionsFor, setActionsFor] = useState<ListedTransaction | null>(null)
@@ -114,7 +130,7 @@ export default function TransactionsPage() {
 
         const [groupRes, budgetsRes, catsRes] = await Promise.all([
           supabase.from('family_groups').select('currency, decimals').eq('id', group).single(),
-          supabase.from('budgets').select('id, name, start_date, end_date, archived').eq('group_id', group).eq('archived', false).order('start_date', { ascending: false }),
+          supabase.from('budgets').select('id, name, start_date, end_date, archived').eq('group_id', group).order('start_date', { ascending: false }),
           supabase.from('categories').select('id, name, color, icon, type, parent_id').eq('group_id', group),
         ])
 
@@ -123,7 +139,7 @@ export default function TransactionsPage() {
           setDecimals(groupRes.data.decimals ?? 2)
         }
 
-        const allBudgets = budgetsRes.data || []
+        const allBudgets = (budgetsRes.data || []).filter(b => !b.archived || b.id === initialBudget)
         setBudgets(allBudgets)
         setCategories(catsRes.data || [])
 
@@ -132,7 +148,7 @@ export default function TransactionsPage() {
         const currentBudget = allBudgets.find(
           (b: any) => b.start_date <= today && b.end_date >= today
         )
-        if (currentBudget) {
+        if (!initialBudget && currentBudget) {
           setFilterBudgetId(currentBudget.id)
         }
         // Se setea al final: dispara la primera consulta ya con el
@@ -144,7 +160,7 @@ export default function TransactionsPage() {
       }
     }
     loadMetadata()
-  }, [])
+  }, [initialBudget])
 
   // Retardo del texto de búsqueda
   useEffect(() => {
@@ -180,7 +196,7 @@ export default function TransactionsPage() {
 
   // Reset category filter when type changes and selected category no longer matches
   const validCategoryIds = new Set(filteredCategories.map(c => c.id))
-  if (filterCategoryId !== 'all' && !validCategoryIds.has(filterCategoryId)) {
+  if (groupId && filterCategoryId !== 'all' && !validCategoryIds.has(filterCategoryId)) {
     setFilterCategoryId('all')
   }
 

@@ -16,6 +16,7 @@ import { useToast } from '@/components/toast'
 import { PageSkeleton } from '@/components/skeletons'
 import { useMyRole } from '@/hooks/use-my-role'
 import { PaceCard } from '@/components/pace-card'
+import { EnvelopeExpenses } from '@/components/envelope-expenses'
 import { periodPace } from '@/utils/pace'
 import { todayLocal } from '@/utils/date'
 
@@ -447,102 +448,112 @@ export function EnvelopesView() {
 
                   return (
                     <div key={sub.id} className="border rounded-lg p-3 space-y-2">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          {sub.icon && <span className="text-sm">{sub.icon}</span>}
-                          <span className="text-sm font-medium">{sub.name}</span>
-                          {isClosed && (
-                            <span className="flex items-center gap-1 text-[10px] font-medium uppercase tracking-wide surface-neutral px-1.5 py-0.5 rounded-full">
-                              <Lock className="w-2.5 h-2.5" /> Cerrado
-                            </span>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-2">
-                          {isClosed ? (
-                            goalMet ? (
-                              <span className="flex items-center gap-1 text-sm font-semibold text-info-foreground">
-                                <CheckCircle2 className="w-4 h-4" />
-                                Meta cumplida
-                              </span>
-                            ) : (
-                              <span className="flex items-center gap-1 text-sm font-semibold text-danger-foreground tabular-nums">
-                                <AlertTriangle className="w-4 h-4" />
-                                Meta no cumplida
-                              </span>
-                            )
-                          ) : envelope ? (
-                            isMet ? (
-                              <span className="flex items-center gap-1 text-sm font-semibold text-info-foreground">
-                                <CheckCircle2 className="w-4 h-4" />
-                                Meta cumplida
-                              </span>
-                            ) : isOver ? (
-                              <span className="flex items-center gap-1 text-sm font-semibold text-danger-foreground tabular-nums">
-                                <AlertTriangle className="w-4 h-4 animate-pulse" />
-                                {formatCurrency(available, currency, decimals)}
-                              </span>
-                            ) : (
-                              <>
-                                <span className="text-sm font-semibold text-foreground tabular-nums">
-                                  {formatCurrency(available, currency, decimals)}
+                      <EnvelopeExpenses
+                        key={`${budget.id}:${sub.id}`}
+                        budgetId={budget.id}
+                        categoryId={sub.id}
+                        categoryName={sub.name}
+                        currency={currency}
+                        decimals={decimals}
+                        summary={
+                          <span className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="flex items-center gap-2">
+                              {sub.icon && <span className="text-sm">{sub.icon}</span>}
+                              <span className="text-sm font-medium">{sub.name}</span>
+                              {isClosed && (
+                                <span className="flex items-center gap-1 text-[10px] font-medium uppercase tracking-wide surface-neutral px-1.5 py-0.5 rounded-full">
+                                  <Lock className="w-2.5 h-2.5" /> Cerrado
                                 </span>
-                                <span className="text-xs text-muted-foreground">disponible</span>
-                              </>
-                            )
-                          ) : spent > 0 ? (
-                            <>
-                              <span className="text-sm font-semibold text-caution-foreground tabular-nums">
-                                {formatCurrency(spent, currency, decimals)}
-                              </span>
-                              <span className="text-xs text-muted-foreground">gastado</span>
-                            </>
-                          ) : (
-                            <span className="text-xs text-muted-foreground">Sin sobre</span>
-                          )}
-                        </div>
-                      </div>
-
-                      {envelope && assigned > 0 && (
-                        <div className="space-y-1">
-                          <div className="relative">
-                            <div className={`h-2 bg-neutral-soft rounded-full overflow-hidden ${(isMet || goalMet) ? 'ring-2 ring-info/30' : ''} ${(isOver || (isClosed && !goalMet)) ? 'ring-2 ring-danger/30' : ''}`}>
-                              <div
-                                className={`h-full rounded-full transition-all ${barColor} ${barPulse ? 'animate-pulse' : ''}`}
-                                style={{ width: `${Math.min(percentage, 100)}%` }}
-                              />
+                              )}
+                            </span>
+                            <span className="flex items-center gap-2">
+                              {isClosed ? (
+                                goalMet ? (
+                                  <span className="flex items-center gap-1 text-sm font-semibold text-info-foreground">
+                                    <CheckCircle2 className="w-4 h-4" />
+                                    Meta cumplida
+                                  </span>
+                                ) : (
+                                  <span className="flex items-center gap-1 text-sm font-semibold text-danger-foreground tabular-nums">
+                                    <AlertTriangle className="w-4 h-4" />
+                                    Meta no cumplida
+                                  </span>
+                                )
+                              ) : envelope ? (
+                                isMet ? (
+                                  <span className="flex items-center gap-1 text-sm font-semibold text-info-foreground">
+                                    <CheckCircle2 className="w-4 h-4" />
+                                    Meta cumplida
+                                  </span>
+                                ) : isOver ? (
+                                  <span className="flex items-center gap-1 text-sm font-semibold text-danger-foreground tabular-nums">
+                                    <AlertTriangle className="w-4 h-4 animate-pulse" />
+                                    {formatCurrency(available, currency, decimals)}
+                                  </span>
+                                ) : (
+                                  <>
+                                    <span className="text-sm font-semibold text-foreground tabular-nums">
+                                      {formatCurrency(available, currency, decimals)}
+                                    </span>
+                                    <span className="text-xs text-muted-foreground">disponible</span>
+                                  </>
+                                )
+                              ) : spent > 0 ? (
+                                <>
+                                  <span className="text-sm font-semibold text-caution-foreground tabular-nums">
+                                    {formatCurrency(spent, currency, decimals)}
+                                  </span>
+                                  <span className="text-xs text-muted-foreground">gastado</span>
+                                </>
+                              ) : (
+                                <span className="text-xs text-muted-foreground">Sin sobre</span>
+                              )}
+                            </span>
+                          </span>
+                        }
+                      >
+                        {envelope && assigned > 0 && (
+                          <div className="space-y-1">
+                            <div className="relative">
+                              <div className={`h-2 bg-neutral-soft rounded-full overflow-hidden ${(isMet || goalMet) ? 'ring-2 ring-info/30' : ''} ${(isOver || (isClosed && !goalMet)) ? 'ring-2 ring-danger/30' : ''}`}>
+                                <div
+                                  className={`h-full rounded-full transition-all ${barColor} ${barPulse ? 'animate-pulse' : ''}`}
+                                  style={{ width: `${Math.min(percentage, 100)}%` }}
+                                />
+                              </div>
+                              {/* Dónde debería ir el gasto según el día del período */}
+                              {paceFraction !== null && !isClosed && (
+                                <span
+                                  aria-hidden="true"
+                                  className="absolute -top-1 -bottom-1 w-0.5 bg-foreground/50 rounded-full"
+                                  style={{ left: `calc(${Math.min(paceFraction * 100, 100)}% - 1px)` }}
+                                />
+                              )}
                             </div>
-                            {/* Dónde debería ir el gasto según el día del período */}
-                            {paceFraction !== null && !isClosed && (
-                              <span
-                                className="absolute -top-1 -bottom-1 w-0.5 bg-foreground/50 rounded-full"
-                                style={{ left: `calc(${Math.min(paceFraction * 100, 100)}% - 1px)` }}
-                                title={`Ritmo del período: ${Math.round(paceFraction * 100)}%`}
-                              />
+                            <div className="flex justify-between text-xs text-muted-foreground tabular-nums">
+                              <span>Gastado: {formatCurrency(spent, currency, decimals)}</span>
+                              <span>Asignado: {formatCurrency(assigned, currency, decimals)}</span>
+                            </div>
+                            {isClosed && goalMet && available > 0.005 && (
+                              <p className="flex items-center gap-1 text-xs font-medium text-info-foreground tabular-nums">
+                                <CheckCircle2 className="w-3 h-3" />
+                                Cumplida — ahorraste {formatCurrency(available, currency, decimals)}
+                              </p>
+                            )}
+                            {isOver && (
+                              <p className="flex items-center gap-1 text-xs font-medium text-danger-foreground tabular-nums">
+                                <AlertTriangle className="w-3 h-3" />
+                                Sobregiro de {formatCurrency(Math.abs(available), currency, decimals)}
+                              </p>
                             )}
                           </div>
-                          <div className="flex justify-between text-xs text-muted-foreground tabular-nums">
-                            <span>Gastado: {formatCurrency(spent, currency, decimals)}</span>
-                            <span>Asignado: {formatCurrency(assigned, currency, decimals)}</span>
-                          </div>
-                          {isClosed && goalMet && available > 0.005 && (
-                            <p className="flex items-center gap-1 text-xs font-medium text-info-foreground tabular-nums">
-                              <CheckCircle2 className="w-3 h-3" />
-                              Cumplida — ahorraste {formatCurrency(available, currency, decimals)}
-                            </p>
-                          )}
-                          {isOver && (
-                            <p className="flex items-center gap-1 text-xs font-medium text-danger-foreground tabular-nums">
-                              <AlertTriangle className="w-3 h-3" />
-                              Sobregiro de {formatCurrency(Math.abs(available), currency, decimals)}
-                            </p>
-                          )}
-                        </div>
-                      )}
+                        )}
 
-                      {/* Notes display */}
-                      {!isEditing && envelope?.notes && (
-                        <p className="text-xs text-muted-foreground whitespace-pre-line bg-secondary/50 rounded-md px-2.5 py-1.5">{envelope.notes}</p>
-                      )}
+                        {/* Notes display */}
+                        {!isEditing && envelope?.notes && (
+                          <p className="text-xs text-muted-foreground whitespace-pre-line bg-secondary/50 rounded-md px-2.5 py-1.5">{envelope.notes}</p>
+                        )}
+                      </EnvelopeExpenses>
 
                       {canEdit && (
                       <div className="space-y-2">
