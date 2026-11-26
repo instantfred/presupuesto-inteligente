@@ -3,12 +3,12 @@
 import type { Row } from '@/types/database'
 import { serializeCSV } from '@/utils/csv'
 
-import { Suspense, useEffect, useMemo, useState } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { createClient } from '@/utils/supabase/client'
 import { Button } from '@/components/ui/button'
 import Link from 'next/link'
-import { PlusCircle, Edit2, Trash2, Filter, AlertTriangle, Download, Search, X, ChevronDown, ChevronUp, MoreHorizontal } from 'lucide-react'
+import { PlusCircle, Edit2, Trash2, Filter, AlertTriangle, Download, Search, X, ChevronDown, MoreHorizontal, ArrowDownLeft, ArrowUpRight } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { formatCurrency, parseAmount } from '@/utils/currency'
 import { requireAuth } from '@/utils/auth-guard'
@@ -89,7 +89,7 @@ function TransactionsView({ initialBudget, initialCategory, initialType }: {
   const [actionsFor, setActionsFor] = useState<ListedTransaction | null>(null)
   const confirm = useConfirm()
   const { toast } = useToast()
-  const { canEdit } = useMyRole()
+  const { canEdit, groupName } = useMyRole()
 
   const handleDelete = async (t: ListedTransaction) => {
     const ok = await confirm({
@@ -360,327 +360,175 @@ function TransactionsView({ initialBudget, initialCategory, initialType }: {
   }
 
   return (
-    <div className="space-y-4">
-      {/* Header */}
-      <div className="flex justify-between items-center">
-        <h2 className="text-2xl font-bold tracking-tight">Movimientos</h2>
-        <div className="flex items-center gap-2">
+    <div className="budget-workspace transactions-workspace">
+      <header className="budget-page-header">
+        <div>
+          <p className="budget-eyebrow">{groupName || 'Tu presupuesto'}</p>
+          <h1>Movimientos</h1>
+          <p className="budget-date-range mt-2">Cada ingreso y gasto, en un solo lugar.</p>
+        </div>
+        <div className="budget-header-actions">
           {summary.count > 0 && (
-            <Button size="sm" variant="outline" className="gap-1.5" onClick={exportCSV} disabled={exporting}>
-              <Download className="w-4 h-4" />
-              <span className="hidden sm:inline">{exporting ? 'Exportando...' : 'CSV'}</span>
+            <Button variant="outline" className="budget-secondary-action gap-2" onClick={exportCSV} disabled={exporting || refreshing}>
+              <Download className="size-4" aria-hidden="true" />
+              {exporting ? 'Exportando…' : 'Exportar CSV'}
             </Button>
           )}
-          {canEdit && (
-            <Link href="/dashboard/transactions/new">
-              <Button size="sm" className="gap-1.5">
-                <PlusCircle className="w-4 h-4" />
-                Nuevo
-              </Button>
-            </Link>
-          )}
+          {canEdit && <Link href="/dashboard/transactions/new" className="budget-primary-action inline-flex items-center gap-2">
+            <PlusCircle className="size-4" aria-hidden="true" /> Nuevo movimiento
+          </Link>}
         </div>
-      </div>
+      </header>
 
-      {/* Filters */}
-      <div className="space-y-3">
-        {/* Primary row: budget + search + toggle */}
-        <div className="flex items-center gap-2">
-          <Filter className="w-4 h-4 text-muted-foreground shrink-0" />
-          <select
-            value={filterBudgetId}
-            onChange={e => setFilterBudgetId(e.target.value)}
-            className="h-9 text-sm flex-1 sm:flex-none sm:w-52"
-          >
-            <option value="all">Todos los presupuestos</option>
-            {budgets.map(b => (
-              <option key={b.id} value={b.id}>{b.name}</option>
-            ))}
-          </select>
-          <div className="relative flex-1 hidden sm:block">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
-            <Input
-              placeholder="Buscar..."
-              value={filterSearch}
-              onChange={e => setFilterSearch(e.target.value)}
-              className="h-9 pl-8 text-sm"
-            />
+      <section className="transactions-controls" aria-label="Filtrar movimientos">
+        <div className="transactions-toolbar">
+          <div className="transactions-period">
+            <label htmlFor="transaction-budget" className="budget-caption">Período</label>
+            <select id="transaction-budget" value={filterBudgetId} onChange={e => setFilterBudgetId(e.target.value)}>
+              <option value="all">Todos los presupuestos</option>
+              {budgets.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+            </select>
           </div>
-          <button
-            onClick={() => setShowFilters(!showFilters)}
-            className={`flex items-center gap-1 h-9 px-3 rounded-md border text-xs font-medium transition-colors ${
-              hasActiveFilters ? 'border-primary bg-primary/5 text-primary' : 'border-input text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            {showFilters ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-            Filtros
-            {hasActiveFilters && <span className="bg-primary text-primary-foreground rounded-full w-4 h-4 flex items-center justify-center text-[10px]">!</span>}
+          <div className="transactions-search">
+            <Search className="size-4" aria-hidden="true" />
+            <Input aria-label="Buscar movimientos" placeholder="Buscar por detalle o categoría…" value={filterSearch}
+              onChange={e => setFilterSearch(e.target.value)} />
+          </div>
+          <button className="transactions-filter-toggle" aria-expanded={showFilters} aria-controls="transaction-filters"
+            data-active={Boolean(hasActiveFilters)} onClick={() => setShowFilters(!showFilters)}>
+            <Filter className="size-4" aria-hidden="true" /> Filtros
+            {hasActiveFilters && <span className="transactions-filter-dot" aria-label="Filtros activos" />}
+            <ChevronDown className={`size-3 transition-transform ${showFilters ? 'rotate-180' : ''}`} aria-hidden="true" />
           </button>
         </div>
-
-        {/* Mobile search */}
-        <div className="relative sm:hidden">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
-          <Input
-            placeholder="Buscar por detalle o categoría..."
-            value={filterSearch}
-            onChange={e => setFilterSearch(e.target.value)}
-            className="h-9 pl-8 text-sm"
-          />
-        </div>
-
-        {/* Advanced filters row */}
-        {showFilters && (
-          <div className="animate-fade-in grid grid-cols-2 sm:grid-cols-4 gap-2 p-3 bg-secondary rounded-lg border border-border/60">
-            <div>
-              <label className="text-[11px] font-medium text-muted-foreground mb-1 block">Tipo</label>
-              <select value={filterType} onChange={e => setFilterType(e.target.value)} className="h-8 text-xs w-full">
-                <option value="all">Todos</option>
-                <option value="expense">Gastos</option>
-                <option value="income">Ingresos</option>
-              </select>
-            </div>
-            <div>
-              <label className="text-[11px] font-medium text-muted-foreground mb-1 block">Categoría</label>
-              <select value={filterCategoryId} onChange={e => setFilterCategoryId(e.target.value)} className="h-8 text-xs w-full">
-                <option value="all">Todas</option>
-                {filteredCategories.map(c => (
-                  <option key={c.id} value={c.id}>{c.parent_id ? `  ↳ ${c.name}` : c.name}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="text-[11px] font-medium text-muted-foreground mb-1 block">Desde</label>
-              <Input type="date" value={filterDateFrom} onChange={e => setFilterDateFrom(e.target.value)} className="h-8 text-xs" />
-            </div>
-            <div>
-              <label className="text-[11px] font-medium text-muted-foreground mb-1 block">Hasta</label>
-              <Input type="date" value={filterDateTo} onChange={e => setFilterDateTo(e.target.value)} className="h-8 text-xs" />
-            </div>
-            {hasActiveFilters && (
-              <button onClick={clearFilters} className="col-span-2 sm:col-span-4 text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 justify-center pt-1">
-                <X className="w-3 h-3" /> Limpiar filtros
-              </button>
-            )}
+        {showFilters && <div id="transaction-filters" className="transactions-filter-fields animate-fade-in">
+          <div><label htmlFor="transaction-type">Tipo</label>
+            <select id="transaction-type" value={filterType} onChange={e => setFilterType(e.target.value)}>
+              <option value="all">Todos</option><option value="expense">Gastos</option><option value="income">Ingresos</option>
+            </select>
           </div>
-        )}
-      </div>
-
-      {/* Table */}
-      {loading ? (
-        <TransactionsSkeleton />
-      ) : filtered.length === 0 ? (
-        <div className="bg-card rounded-xl border border-border/60">
-          <EmptyState
-            art="movimientos"
-            title={hasActiveFilters ? 'Ningún movimiento coincide' : 'Todavía no hay movimientos'}
-            description={hasActiveFilters
-              ? 'Probá con otros filtros o limpialos para ver todo el período.'
-              : filterBudgetId !== 'all'
-                ? 'Este presupuesto no tiene movimientos registrados.'
-                : 'Cada gasto o ingreso que registres va a aparecer acá, agrupado por día.'}
-            action={hasActiveFilters ? (
-              <Button variant="outline" size="sm" onClick={clearFilters}>Limpiar filtros</Button>
-            ) : canEdit && (
-              <Link href="/dashboard/transactions/new">
-                <Button variant="outline" size="sm">Registrar primer movimiento</Button>
-              </Link>
-            )}
-          />
-        </div>
-      ) : (
-        <div className={`bg-card rounded-xl border border-border/60 overflow-clip transition-opacity ${refreshing ? 'opacity-60' : ''}`}>
-          {/* Table header */}
-          <div className="hidden sm:grid sm:grid-cols-[1fr_120px_100px_80px] gap-2 px-4 py-2.5 bg-secondary border-b border-border/60 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-            <span>Detalle</span>
-            <span>Categoria</span>
-            <span className="text-right">Monto</span>
-            <span className="text-right">Acciones</span>
+          <div><label htmlFor="transaction-category">Categoría</label>
+            <select id="transaction-category" value={filterCategoryId} onChange={e => setFilterCategoryId(e.target.value)}>
+              <option value="all">Todas</option>
+              {filteredCategories.map(c => <option key={c.id} value={c.id}>{c.parent_id ? `↳ ${c.name}` : c.name}</option>)}
+            </select>
           </div>
-
-          {dates.map(date => (
-            <div key={date}>
-              {/* Date separator */}
-              <div className="sticky top-[calc(3rem+env(safe-area-inset-top))] md:top-0 z-10 px-4 py-2 bg-secondary/95 backdrop-blur-sm border-b border-border/40">
-                <span className="text-xs font-semibold text-muted-foreground">{formatDate(date)}</span>
-              </div>
-
-              {/* Rows */}
-              {grouped[date].map((t: ListedTransaction) => {
-                const amount = parseAmount(t.amount)
-                const isIncome = t.type === 'income'
-                const parentColor = getParentColor(t.categories)
-
-                return (
-                  <div
-                    key={t.id}
-                    className={`group relative grid grid-cols-[auto_1fr_auto_auto] gap-2 sm:grid-cols-[auto_1fr_120px_100px_80px] sm:gap-3 items-center px-4 py-2.5 border-b border-border/30 hover:bg-secondary/60 pressable ${deletingIds.has(t.id) ? 'animate-fade-out' : 'animate-fade-in'}`}
-                  >
-                    {/*
-                      En celular la fila entera lleva a editar. Va como link
-                      estirado y no como onClick en el div para que siga siendo
-                      un enlace de verdad: se puede enfocar con teclado, abrir
-                      en otra pestaña y el lector de pantalla lo anuncia. El
-                      botón de acciones se pone por encima con z-10.
-                    */}
-                    {canEdit && (
-                      <Link
-                        href={`/dashboard/transactions/${t.id}/edit`}
-                        className="absolute inset-0 sm:hidden"
-                        aria-label={`Editar ${t.detail || t.categories?.name || 'movimiento'}`}
-                      />
-                    )}
-                    <CategoryChip
-                      icon={t.categories?.icon ?? null}
-                      color={parentColor}
-                      name={t.categories?.name ?? null}
-                    />
-
-                    {/* Detail + category (mobile combined) */}
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium truncate">
-                        {t.detail || t.categories?.name || 'Sin detalle'}
-                      </p>
-                      <p className="text-xs text-muted-foreground truncate sm:hidden">
-                        {t.categories?.name}{t.budgets?.name ? ` · ${t.budgets.name}` : ''}
-                      </p>
-                    </div>
-
-                    {/* Category (desktop) */}
-                    <div className="hidden sm:flex items-center min-w-0">
-                      <span className="text-xs text-muted-foreground truncate">
-                        {t.categories?.name || 'Sin cat.'}
-                      </span>
-                    </div>
-
-                    {/* Amount */}
-                    <div className={`text-sm font-semibold amount text-right whitespace-nowrap ${isIncome ? 'text-emerald-700 dark:text-emerald-400' : 'text-foreground'}`}>
-                      {isIncome ? '+' : '-'}{formatCurrency(amount, currency, decimals)}
-                    </div>
-
-                    {/* Actions */}
-                    <div className="hidden sm:flex items-center justify-end gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
-                      {canEdit && (
-                      <>
-                      <Link href={`/dashboard/transactions/${t.id}/edit`}>
-                        <button className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors">
-                          <Edit2 className="w-3.5 h-3.5" />
-                        </button>
-                      </Link>
-                      <button
-                        className="p-1.5 rounded-md text-muted-foreground/40 hover:text-destructive hover:bg-destructive/10 transition-colors"
-                        onClick={() => handleDelete(t)}
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                      </>
-                      )}
-                    </div>
-
-                    {/*
-                      Antes acá iban lápiz y basurero: cuatro elementos en una
-                      grilla de tres columnas, así que los iconos se caían a un
-                      segundo renglón. Ahora es un solo botón —el borrar vive en
-                      la hoja, a un paso de distancia— y el detalle gana el
-                      ancho que ocupaban.
-                    */}
-                    {canEdit && (
-                      <button
-                        className="relative z-10 flex sm:hidden items-center justify-center -mr-1.5 p-1.5 rounded-md text-muted-foreground"
-                        onClick={() => setActionsFor(t)}
-                        aria-label="Acciones del movimiento"
-                      >
-                        <MoreHorizontal className="w-4 h-4" />
-                      </button>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          ))}
-
-          {/* Cargar más */}
-          {hasMore && (
-            <div className="px-4 py-3 border-b border-border/30 text-center">
-              <Button variant="outline" size="sm" onClick={loadMore} disabled={loadingMore}>
-                {loadingMore ? 'Cargando...' : `Cargar más (${summary.count - filtered.length} restantes)`}
-              </Button>
-            </div>
-          )}
-
-          {/* Summary footer — conteo y totales de todo el set filtrado */}
-          <div className="px-4 py-3 bg-secondary border-t border-border/60 flex justify-between items-center">
-            <span className="text-xs text-muted-foreground">
-              {hasMore
-                ? `${filtered.length} de ${summary.count} movimientos`
-                : `${summary.count} movimiento${summary.count !== 1 ? 's' : ''}`}
-            </span>
-            <div className="flex gap-4 text-xs font-medium tabular-nums">
-              <span className="text-emerald-700 dark:text-emerald-400">
-                +{formatCurrency(summary.income, currency, decimals)}
-              </span>
-              <span className="text-foreground">
-                -{formatCurrency(summary.expense, currency, decimals)}
-              </span>
-            </div>
+          <div><label htmlFor="transaction-from">Desde</label>
+            <Input id="transaction-from" type="date" value={filterDateFrom} onChange={e => setFilterDateFrom(e.target.value)} />
           </div>
-        </div>
-      )}
-
-      {/*
-        Hoja de acciones del movimiento (sólo celular). Mismo idioma que la
-        hoja de "Más" del nav: fondo oscurecido que cierra al toque, panel
-        pegado abajo con el tirador. Editar también está en el tap de la fila,
-        pero repetirlo acá evita que quien abra la hoja tenga que cerrarla para
-        llegar a lo más común.
-      */}
-      {actionsFor && (
-        <div className="fixed inset-0 z-[60] sm:hidden" onClick={() => setActionsFor(null)}>
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
-          <div
-            className="absolute bottom-0 left-0 right-0 bg-card rounded-t-3xl p-5 pb-10 space-y-1 animate-in slide-in-from-bottom duration-200"
-            onClick={e => e.stopPropagation()}
-          >
-            <div className="w-10 h-1 bg-border rounded-full mx-auto mb-4" />
-
-            <div className="px-3.5 pb-3 mb-2 border-b border-border/50">
-              <p className="text-sm font-medium truncate">
-                {actionsFor.detail || actionsFor.categories?.name || 'Sin detalle'}
-              </p>
-              <p className="text-xs text-muted-foreground truncate">
-                {actionsFor.categories?.name}
-                {' · '}
-                <span className="amount">
-                  {actionsFor.type === 'income' ? '+' : '-'}
-                  {formatCurrency(parseAmount(actionsFor.amount), currency, decimals)}
-                </span>
-              </p>
-            </div>
-
-            <Link
-              href={`/dashboard/transactions/${actionsFor.id}/edit`}
-              onClick={() => setActionsFor(null)}
-              className="flex items-center gap-3 p-3.5 rounded-xl text-muted-foreground hover:bg-secondary/50 pressable"
-            >
-              <Edit2 className="h-5 w-5" />
-              Editar
-            </Link>
-            <button
-              className="flex items-center gap-3 p-3.5 rounded-xl text-danger-foreground hover:bg-danger-soft w-full pressable"
-              onClick={() => {
-                const t = actionsFor
-                setActionsFor(null)
-                handleDelete(t)
-              }}
-            >
-              <Trash2 className="h-5 w-5" />
-              Eliminar
-            </button>
+          <div><label htmlFor="transaction-to">Hasta</label>
+            <Input id="transaction-to" type="date" value={filterDateTo} onChange={e => setFilterDateTo(e.target.value)} />
           </div>
-        </div>
-      )}
+        </div>}
+        {hasActiveFilters && <button onClick={clearFilters} className="budget-text-link gap-1.5">
+          <X className="size-3.5" aria-hidden="true" /> Limpiar filtros
+        </button>}
+      </section>
+
+      {loading ? <TransactionsSkeleton /> : <>
+        <section className="budget-balance transactions-summary" aria-label="Totales de movimientos" aria-busy={refreshing}>
+          <div className="transactions-net">
+            <p className="budget-caption">Balance de movimientos</p>
+            <p className={`amount budget-balance-value ${summary.income < summary.expense ? 'text-danger-foreground' : ''}`}>
+              {formatCurrency(summary.income - summary.expense, currency, decimals)}
+            </p>
+            <p className="budget-balance-note">Ingresos menos gastos · según los filtros seleccionados</p>
+          </div>
+          <dl className="transactions-summary-stats">
+            <div><dt><ArrowDownLeft className="size-3.5" aria-hidden="true" /> Ingresos</dt>
+              <dd className="amount text-emerald-700 dark:text-emerald-400">+{formatCurrency(summary.income, currency, decimals)}</dd></div>
+            <div><dt><ArrowUpRight className="size-3.5" aria-hidden="true" /> Gastos</dt>
+              <dd className="amount">−{formatCurrency(summary.expense, currency, decimals)}</dd></div>
+          </dl>
+        </section>
+
+        <section className="budget-section" aria-labelledby="transaction-history-title" aria-busy={refreshing}>
+          <div className="budget-section-heading">
+            <h2 id="transaction-history-title">Historial</h2>
+            <p className="budget-caption" role="status">{refreshing ? 'Actualizando…' : `${summary.count} movimiento${summary.count !== 1 ? 's' : ''}`}</p>
+          </div>
+          {filtered.length === 0 ? <div className="transactions-ledger">
+            <EmptyState art="movimientos" title={hasActiveFilters ? 'Ningún movimiento coincide' : 'Todavía no hay movimientos'}
+              description={hasActiveFilters ? 'Probá con otros filtros o limpialos para ver todo el período.'
+                : filterBudgetId !== 'all' ? 'Este presupuesto no tiene movimientos registrados.'
+                  : 'Cada gasto o ingreso que registres va a aparecer acá, agrupado por día.'}
+              action={hasActiveFilters ? <Button variant="outline" className="budget-secondary-action" onClick={clearFilters}>Limpiar filtros</Button>
+                : canEdit && <Link href="/dashboard/transactions/new" className="budget-text-link">Registrar primer movimiento</Link>} />
+          </div> : <div className={`transactions-ledger transition-opacity ${refreshing ? 'opacity-60' : ''}`}>
+            <div className="transactions-column-head" aria-hidden="true"><span>Movimiento</span><span>Categoría / período</span><span>Monto</span><span /></div>
+            {dates.map(date => <section key={date} aria-label={formatDate(date)}>
+              <div className="transactions-date"><h3>{formatDate(date)}</h3><span>{grouped[date].length} movimiento{grouped[date].length !== 1 ? 's' : ''}</span></div>
+              <ul>
+                {grouped[date].map(t => {
+                  const isIncome = t.type === 'income'
+                  return <li key={t.id} className={`transactions-row ${deletingIds.has(t.id) ? 'animate-fade-out' : 'animate-fade-in'}`}>
+                    <CategoryChip icon={t.categories?.icon ?? null} color={getParentColor(t.categories)} name={t.categories?.name ?? null} />
+                    <div className="transactions-detail">
+                      {canEdit ? <Link href={`/dashboard/transactions/${t.id}/edit`} className="transactions-edit-link">{t.detail || t.categories?.name || 'Sin detalle'}</Link>
+                        : <p>{t.detail || t.categories?.name || 'Sin detalle'}</p>}
+                      <p className="transactions-mobile-meta">{t.categories?.name || 'Sin categoría'}{t.budgets?.name ? ` · ${t.budgets.name}` : ''}</p>
+                    </div>
+                    <div className="transactions-desktop-meta"><p>{t.categories?.name || 'Sin categoría'}</p><span>{t.budgets?.name || 'Sin presupuesto'}</span></div>
+                    <div className={`transactions-amount amount ${isIncome ? 'text-emerald-700 dark:text-emerald-400' : ''}`}>
+                      <span className="sr-only">{isIncome ? 'Ingreso: ' : 'Gasto: '}</span>{isIncome ? '+' : '−'}{formatCurrency(parseAmount(t.amount), currency, decimals)}
+                    </div>
+                    {canEdit ? <button className="transactions-row-action" onClick={() => setActionsFor(t)} aria-haspopup="dialog" aria-expanded={actionsFor?.id === t.id} aria-label={`Acciones de ${t.detail || t.categories?.name || 'movimiento'}`}>
+                      <MoreHorizontal className="size-4" aria-hidden="true" />
+                    </button> : <span />}
+                  </li>
+                })}
+              </ul>
+            </section>)}
+            <footer className="transactions-list-footer">
+              <p>{hasMore ? `${filtered.length} de ${summary.count} movimientos` : 'Todos los movimientos cargados'}</p>
+              {hasMore && <Button variant="outline" className="budget-secondary-action" onClick={loadMore} disabled={loadingMore || refreshing}>
+                {loadingMore ? 'Cargando…' : `Cargar más (${summary.count - filtered.length} restantes)`}
+              </Button>}
+            </footer>
+          </div>}
+        </section>
+      </>}
+      {actionsFor && canEdit && <TransactionActions transaction={actionsFor} currency={currency} decimals={decimals}
+        onClose={() => setActionsFor(null)} onDelete={() => { const transaction = actionsFor; setActionsFor(null); void handleDelete(transaction) }} />}
     </div>
   )
+}
+
+/** El diálogo nativo mantiene el foco dentro y permite cerrar con Escape. */
+function TransactionActions({ transaction, currency, decimals, onClose, onDelete }: {
+  transaction: ListedTransaction; currency: string; decimals: number; onClose: () => void; onDelete: () => void
+}) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const dialog = ref.current
+    const trigger = document.activeElement
+    dialog?.showModal()
+    return () => {
+      dialog?.close()
+      if (trigger instanceof HTMLElement) trigger.focus()
+    }
+  }, [])
+  return <dialog ref={ref} className="transactions-action-dialog" aria-labelledby="transaction-action-title" onCancel={onClose}
+    onClose={() => {
+      // Strict Mode cierra y reabre al repetir el efecto. El evento close
+      // pendiente del primer cierre no debe desmontar un diálogo ya abierto.
+      if (!ref.current?.open) onClose()
+    }}
+    onClick={e => { if (e.target === e.currentTarget) onClose() }}>
+    <div className="transactions-action-content">
+      <div className="transactions-action-heading">
+        <div className="min-w-0"><p className="budget-caption">Movimiento</p><h2 id="transaction-action-title">{transaction.detail || transaction.categories?.name || 'Sin detalle'}</h2></div>
+        <button onClick={onClose} className="transactions-row-action" aria-label="Cerrar acciones"><X className="size-4" /></button>
+      </div>
+      <p className="amount mb-5 text-xl">{transaction.type === 'income' ? '+' : '−'}{formatCurrency(parseAmount(transaction.amount), currency, decimals)}</p>
+      <Link href={`/dashboard/transactions/${transaction.id}/edit`} onClick={onClose} className="transactions-action-option">
+        <span><Edit2 className="size-4" /></span><div><strong>Editar movimiento</strong><p>Actualizar el monto, detalle o categoría</p></div>
+      </Link>
+      <button onClick={onDelete} className="transactions-action-option transactions-action-danger">
+        <span><Trash2 className="size-4" /></span><div><strong>Eliminar movimiento</strong><p>Se pedirá confirmación antes de eliminar</p></div>
+      </button>
+    </div>
+  </dialog>
 }
 
 /**
@@ -703,7 +551,7 @@ function CategoryChip({
   return (
     <span
       aria-hidden="true"
-      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-base leading-none select-none ${color ? '' : 'surface-neutral'}`}
+      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-base leading-none select-none ${color ? '' : 'surface-neutral'}`}
       style={color ? {
         backgroundColor: `${color}22`,
         boxShadow: `inset 0 0 0 1px ${color}59`,

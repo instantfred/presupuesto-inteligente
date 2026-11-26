@@ -19,15 +19,16 @@ export function DashboardSkeleton({ envelopes = false }: { envelopes?: boolean }
 /** Transactions table rows skeleton */
 export function TransactionsSkeleton() {
   return (
-    <div className="bg-card rounded-xl border border-border/60 overflow-hidden">
+    <div className="bg-card rounded-2xl border border-border overflow-hidden" role="status" aria-label="Cargando movimientos">
       <div className="px-4 py-2.5 bg-neutral-soft border-b border-border/60">
         <Bone className="h-3 w-24" />
       </div>
       {[1, 2, 3, 4, 5, 6].map(i => (
         <div key={i} className="flex items-center gap-3 px-4 py-3 border-b border-border/30">
-          <div className="flex-1 space-y-1.5">
-            <Bone className="h-4 w-40" />
-            <Bone className="h-3 w-28" />
+          <Bone className="size-9 shrink-0 rounded-xl" />
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <Bone className="h-4 w-40 max-w-full" />
+            <Bone className="h-3 w-28 max-w-full" />
           </div>
           <Bone className="h-4 w-20" />
         </div>
