@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { QuickActions } from '@/components/quick-actions'
 
@@ -31,4 +31,39 @@ describe('QuickActions', () => {
     expect(trigger).toHaveAttribute('aria-expanded', 'false')
     expect(onSelect).not.toHaveBeenCalled()
   })
+
+  it.each([false, true])('permite recorrer las opciones con teclado (escritorio: %s)', desktop => {
+    render(<QuickActions desktop={desktop} onSelect={vi.fn()} />)
+    const trigger = screen.getByRole('button', { name: 'Registro rápido' })
+    trigger.focus()
+    fireEvent.keyDown(trigger, { key: 'ArrowDown' })
+    const expense = screen.getByRole('button', { name: 'Gasto rápido' })
+    const income = screen.getByRole('button', { name: 'Ingreso rápido' })
+    expect(expense).toHaveFocus()
+    fireEvent.keyDown(expense, { key: 'ArrowDown' })
+    expect(income).toHaveFocus()
+    fireEvent.keyDown(income, { key: 'ArrowDown' })
+    expect(expense).toHaveFocus()
+    fireEvent.keyDown(expense, { key: 'End' })
+    expect(income).toHaveFocus()
+    fireEvent.keyDown(income, { key: 'Home' })
+    expect(expense).toHaveFocus()
+    fireEvent.keyDown(expense, { key: 'Escape' })
+    expect(trigger).toHaveFocus()
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.keyDown(trigger, { key: 'ArrowUp' })
+    expect(screen.getByRole('button', { name: 'Ingreso rápido' })).toHaveFocus()
+  })
+
+  it('cierra al mover el foco fuera y lo conserva al pasar entre sus opciones', () => {
+    render(<><QuickActions onSelect={vi.fn()} /><button type="button">Otra acción</button></>)
+    const trigger = screen.getByRole('button', { name: 'Registro rápido' })
+    fireEvent.keyDown(trigger, { key: 'ArrowDown' })
+    const expense = screen.getByRole('button', { name: 'Gasto rápido' })
+    fireEvent.keyDown(expense, { key: 'ArrowDown' })
+    expect(trigger).toHaveAttribute('aria-expanded', 'true')
+    act(() => screen.getByRole('button', { name: 'Otra acción' }).focus())
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+  })
+
 })
