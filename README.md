@@ -36,7 +36,7 @@ Aplicacion web mobile-first para gestion de finanzas personales y familiares. Pe
 
 ## Requisitos previos
 
-- Node.js 20+
+- Node.js 20.19+ (Node.js 22 recomendado para CI)
 - npm 10+
 - Cuenta en [Supabase](https://supabase.com/) (plan gratuito funciona)
 
@@ -87,8 +87,13 @@ Los scripts estan en `supabase/migrations/`, numerados en orden de ejecucion:
 | `013_monthly_totals.sql` | RPC `monthly_totals()`: totales por mes para el grafico de tendencia, en vez de bajar todas las transacciones al cliente |
 | `014_category_suggestion.sql` | Extension `unaccent` y RPC `suggest_category_for_detail()`: sugiere la categoria segun el detalle, aprendiendo del historial |
 | `015_hardening.sql` | La policy de INSERT en family_groups exige sesion (antes era WITH CHECK (true)) |
+| `016_active_group.sql` | Selector de grupo activo y restricciones de promoción a administrador |
+| `017_security_integrity.sql` | Relaciones dentro del mismo grupo, reglas financieras, invitaciones autorizadas, permisos RPC y clonación atómica |
+| `018_budget_totals.sql` | Agregados financieros SQL y orden estable de movimientos |
+| `019_audit_log.sql` | Historial de cambios protegido y prohibición de mover registros entre grupos |
 
-> **Nota:** Si necesitas la funcionalidad de invitar miembros por correo, debes crear manualmente el RPC `invite_user_by_email` en Supabase. Este busca un usuario registrado en `auth.users` por email y lo agrega al grupo familiar indicado.
+
+> Las invitaciones a usuarios ya registrados están versionadas en la migración 017. Solo el administrador puede agregar miembros como editor o lector.
 
 ### 4. Configurar autenticacion en Supabase
 
@@ -172,10 +177,10 @@ public/
   icon-512.png          # Icono PWA 512x512
   manifest.json         # Web App Manifest
   register-sw.js        # Registro del Service Worker
-  sw.js                 # Service Worker (network-first, cache fallback)
+  sw.js                 # Service Worker (solo recursos públicos permitidos)
 supabase/
-  migrations/           # Scripts SQL numerados (001 a 015), ejecutar en orden
-vitest.config.ts        # Configuracion de Vitest
+  migrations/           # Scripts SQL numerados (001 a 019), ejecutar en orden
+vitest.config.mts        # Configuracion de Vitest
 ```
 
 ## Despliegue en Vercel
@@ -212,3 +217,32 @@ Crea una rama desde `main`, realiza tus cambios y verifica antes de enviar:
 npm run test:run  # tests pasan
 npm run build     # compila sin errores
 ```
+
+## Seguridad y despliegue de las migraciones 017–019
+
+1. Crear un respaldo recuperable de la base existente y probar su restauración en un proyecto de staging separado.
+2. Ejecutar `supabase/checks/preflight_017.sql`: todos los conteos deben ser cero. Si hay datos inválidos, revisarlos con el propietario antes de corregirlos. No ejecutar borrados automáticos.
+3. Aplicar 017, 018 y 019 en ese orden, primero en staging y después en producción. Cada archivo es transaccional. Si falla, revisar el error; no omitir restricciones ni continuar con la siguiente migración.
+4. Desplegar esta versión de la aplicación **después** de las migraciones: requiere `clone_budget` y `budget_category_totals`.
+5. Verificar con cuentas distintas: administrador invita; editor registra; lector no modifica; ningún usuario puede acceder a otro grupo. Probar confirmar registro, recuperar contraseña, cambiar grupo y exportar CSV.
+
+No se ejecutan migraciones automáticamente durante el build. La 017 reemplaza la firma conocida `invite_user_by_email(text, uuid, text)`; revisar y eliminar manualmente cualquier sobrecarga histórica insegura en el proyecto real. Las funciones de aplicación solo se conceden a `authenticated`; los helpers de trigger no se exponen a clientes. Los valores históricos inválidos hacen fallar la migración completa sin alterarlos.
+
+El service worker v3 elimina las cachés antiguas de la app y solo guarda iconos públicos. Las pantallas financieras requieren conexión. `audit_log` conserva autor, operación y valores anteriores/nuevos desde que se instala la 019; solo los administradores del grupo pueden consultarlo, y ningún cliente puede insertar, editar, borrar o truncar ese historial. Incluye información financiera: aplicar la política de retención y acceso correspondiente también a respaldos y exportaciones administrativas.
+
+En Supabase, verificar fuera del código: confirmación de correo, mínimo de contraseña de 12 caracteres, protección contra contraseñas filtradas cuando esté disponible, límites de autenticación/envío de correo, CAPTCHA para registro y recuperación públicos, dominios de redirección exactos y Security Advisor. Los límites del proveedor no son reemplazados por la validación de la interfaz. El RPC de invitación agrega usuarios existentes; no envía correos ni implementa aceptación de invitaciones.
+
+### Verificaciones reproducibles
+
+```bash
+npm ci
+npm run db:types
+npm run check
+npm audit --audit-level=low
+```
+
+`db:types` genera `src/types/database.ts` desde todas las migraciones usando PostgreSQL embebido (PGlite), sin conectarse a tu proyecto. Volver a generarlo al agregar migraciones. Los clientes de Supabase usan esos tipos. CI detecta tipos desactualizados y ejecuta todas las comprobaciones.
+
+`npm run test:security` verifica restricciones, RLS y RPC en PostgreSQL embebido con roles `anon` y `authenticated`, dos grupos y las migraciones reales. La identidad `auth.uid()` y los grants iniciales de Supabase se simulan en una base aislada; no prueba GoTrue, PostgREST, cookies del navegador ni la configuración desplegada. También cubre entradas maliciosas, fórmulas CSV y privacidad del service worker. Las pruebas no leen `.env.local` ni modifican datos reales.
+
+Los agregados de dashboard, sobres y reportes se calculan en PostgreSQL. La exportación pagina explícitamente para respetar el límite de PostgREST. Conviene evitar exportar mientras otros miembros están editando el mismo período: varias peticiones HTTP no comparten un snapshot transaccional.
