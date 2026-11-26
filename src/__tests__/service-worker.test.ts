@@ -24,6 +24,6 @@ describe('Privacidad del service worker',()=>{
     let pending:Promise<unknown>=Promise.resolve()
     listeners.activate({waitUntil:(p:Promise<unknown>)=>{pending=p}})
     await pending
-    expect(caches.delete.mock.calls.map(([name])=>name)).toEqual(['presupuesto-v1','presupuesto-v2'])
+    expect(caches.delete.mock.calls.map(([name])=>name)).toEqual(['presupuesto-v1','presupuesto-v2','presupuesto-public-v3'])
   })
 })

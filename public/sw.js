@@ -1,5 +1,5 @@
-const CACHE_NAME = 'presupuesto-public-v3'
-const PUBLIC_ASSETS = ['/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/icon.svg']
+const CACHE_NAME = 'presupuesto-public-v4'
+const PUBLIC_ASSETS = ['/icon-192.png', '/icon-512.png', '/icon-maskable-512.png', '/apple-touch-icon.png']
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(PUBLIC_ASSETS)).then(() => self.skipWaiting()))
