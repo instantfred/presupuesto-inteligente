@@ -7,8 +7,8 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   return (
     <ConfirmProvider>
       <ToastProvider>
-        <div className="min-h-screen bg-background pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0">
-          <main className="max-w-4xl mx-auto p-4 pt-16 md:pt-8 md:p-8 md:ml-64">
+        <div className="min-h-screen bg-background pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0 md:pl-56">
+          <main className="max-w-6xl mx-auto min-w-0 px-4 pb-6 pt-[calc(4.5rem+env(safe-area-inset-top))] md:p-8 lg:px-10">
             {children}
           </main>
           <DashboardNav />

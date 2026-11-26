@@ -5,10 +5,9 @@ import type { Row } from '@/types/database'
 import { fetchBudgetTotals, type BudgetCategoryTotal } from '@/utils/budget-totals'
 import { fetchAllRows } from '@/utils/fetch-all-rows'
 import { createClient } from '@/utils/supabase/client'
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import Link from 'next/link'
-import { Wallet, ArrowRight, Calendar, AlertTriangle, CheckCircle2, ChevronDown } from 'lucide-react'
+import { Wallet, ArrowRight, ArrowUpRight, ArrowDownLeft, AlertTriangle, CheckCircle2 } from 'lucide-react'
 import { useEffect, useMemo, useState, useCallback } from 'react'
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid, Legend } from 'recharts'
 import { formatCurrency, parseAmount } from '@/utils/currency'
@@ -25,6 +24,7 @@ import { pickTightEnvelopes } from '@/utils/tight-envelopes'
 import { daysFromToday, parseDateString, todayLocal } from '@/utils/date'
 import { useCountUp } from '@/hooks/use-count-up'
 import { EmptyState } from '@/components/empty-state'
+import { BudgetPageHeader } from '@/components/budget-page-header'
 
 type Category = {
   id: string
@@ -58,7 +58,6 @@ export default function DashboardPage() {
   const [categories, setCategories] = useState<Category[]>([])
   const [envelopes, setEnvelopes] = useState<Envelope[]>([])
   const { canEdit, groupName } = useMyRole()
-  const [budgetSelectorOpen, setBudgetSelectorOpen] = useState(false)
   const [monthlyData, setMonthlyData] = useState<{ month: string; ingresos: number; gastos: number }[]>([])
 
   const loadData = useCallback((budgetId?: string) => requireAuth().then(async (user) => {
@@ -151,7 +150,6 @@ export default function DashboardPage() {
 
   function switchBudget(budgetId: string) {
     setLoading(true)
-    setBudgetSelectorOpen(false)
     loadData(budgetId)
   }
 
@@ -302,352 +300,113 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="space-y-6">
-      {/* Budget period selector */}
+    <div className="budget-workspace">
       {!activeBudget ? (
-        <EmptyState
-          art="presupuesto"
-          className="py-16"
+        <EmptyState art="presupuesto" className="py-16"
           title={canEdit ? 'Crea tu primer presupuesto' : 'Todavía no hay presupuestos'}
-          description={canEdit
-            ? 'Define un período y empieza a asignar cada peso a un sobre.'
-            : 'Cuando un editor del grupo cree un presupuesto, lo verás acá.'}
-          action={canEdit && (
-            <Link href="/dashboard/budgets">
-              <Button size="lg">
-                Comenzar <ArrowRight className="ml-2 w-4 h-4" />
-              </Button>
-            </Link>
-          )}
-        />
+          description={canEdit ? 'Define un período y empieza a asignar tus ingresos a sobres.' : 'Cuando un editor del grupo cree un presupuesto, lo verás acá.'}
+          action={canEdit && <Link href="/dashboard/budgets"><Button size="lg">Comenzar <ArrowRight className="h-4 w-4" /></Button></Link>} />
       ) : (
         <>
-          {/* Period header with switcher */}
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div className="relative">
-              {/* Qué presupuesto se está mirando; el h1 de abajo es el período */}
-              {groupName && (
-                <p className="text-[11px] font-medium uppercase tracking-widest text-muted-foreground mb-0.5">
-                  {groupName}
-                </p>
-              )}
-              <button
-                onClick={() => setBudgetSelectorOpen(!budgetSelectorOpen)}
-                className="flex items-center gap-2 group"
-              >
-                <h1 className="text-2xl font-bold tracking-tight">{activeBudget.name}</h1>
-                {budgets.length > 1 && <ChevronDown className="w-4 h-4 text-muted-foreground group-hover:text-foreground transition-colors" />}
-              </button>
-              <div className="flex items-center gap-2 mt-1">
-                <span className="text-sm text-muted-foreground flex items-center gap-1.5">
-                  <Calendar className="w-3.5 h-3.5" />
-                  {activeBudget.start_date} — {activeBudget.end_date}
-                </span>
-                <span className="text-xs font-medium text-muted-foreground bg-secondary px-2 py-0.5 rounded-full">
-                  {remainingDays}d restantes
-                </span>
+          <BudgetPageHeader title="Tu resumen" groupName={groupName} budget={activeBudget} budgets={budgets}
+            onPeriodChange={switchBudget} actions={<Link href="/dashboard/budgets"><Button variant="outline" className="budget-secondary-action">Gestionar períodos</Button></Link>} />
+
+          <section className="budget-balance" aria-label="Balance del período">
+            <div className="budget-balance-main">
+              <div>
+                <h2 className="budget-caption">Saldo del período</h2>
+                <p className={`budget-balance-value amount ${availableBalance < 0 ? 'text-danger-foreground' : ''}`}>{formatCurrency(availableBalanceShown, currency, decimals)}</p>
+                <p className="budget-balance-note">Lo que queda de tus ingresos después de los gastos.</p>
               </div>
-
-              {budgetSelectorOpen && budgets.length > 1 && (
-                <div className="absolute top-full left-0 mt-2 bg-card border rounded-xl shadow-xl z-20 w-72 overflow-hidden">
-                  {budgets.map(b => (
-                    <button
-                      key={b.id}
-                      onClick={() => switchBudget(b.id)}
-                      className={`w-full text-left px-4 py-3 hover:bg-secondary/80 pressable ${
-                        b.id === activeBudget.id ? 'bg-secondary font-medium' : ''
-                      }`}
-                    >
-                      <span className="text-sm">{b.name}</span>
-                      <span className="block text-xs text-muted-foreground mt-0.5">{b.start_date} — {b.end_date}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-            <Link href="/dashboard/budgets">
-              <Button variant="outline" size="sm">Gestionar períodos</Button>
-            </Link>
-          </div>
-
-          {/* Close dropdown on outside click */}
-          {budgetSelectorOpen && (
-            <div className="fixed inset-0 z-10" onClick={() => setBudgetSelectorOpen(false)} />
-          )}
-
-          {/* Safe-to-Spend Hero */}
-          <div className="rounded-2xl bg-gradient-to-br from-zinc-900 via-zinc-900 to-zinc-800 text-white p-6 shadow-2xl shadow-zinc-900/20 overflow-hidden relative">
-            <div className="absolute -top-10 -right-10 w-40 h-40 bg-white/[0.03] rounded-full blur-2xl" />
-            <div className="absolute bottom-0 left-0 w-full h-px bg-gradient-to-r from-transparent via-white/10 to-transparent" />
-            <div className="relative">
-              <p className="text-xs text-zinc-400 font-medium uppercase tracking-widest mb-1">Límite Diario Seguro</p>
-              <div className="flex items-baseline gap-2">
-                <h2 className="text-4xl sm:text-5xl font-bold amount">{formatCurrency(safeToSpendShown, currency, decimals)}</h2>
-                <span className="text-zinc-500 text-sm font-medium">/ día</span>
-              </div>
-
-              <div className="mt-6 grid grid-cols-3 gap-4 pt-4 border-t border-white/10">
-                <div>
-                  <p className="text-[11px] text-zinc-500 uppercase tracking-wider mb-0.5">Balance</p>
-                  <p className="text-base font-semibold amount">{formatCurrency(availableBalanceShown, currency, decimals)}</p>
-                </div>
-                <div>
-                  <p className="text-[11px] text-emerald-400/80 uppercase tracking-wider mb-0.5">Ingresos</p>
-                  <p className="text-base font-semibold amount">{formatCurrency(totalIncomeShown, currency, decimals)}</p>
-                </div>
-                <div>
-                  <p className="text-[11px] text-red-400/80 uppercase tracking-wider mb-0.5">Gastos</p>
-                  <p className="text-base font-semibold amount">{formatCurrency(totalExpenseShown, currency, decimals)}</p>
-                </div>
+              <div className="budget-daily">
+                <div><h2 className="budget-caption">Disponible por día</h2><p className="budget-balance-note">{daysFromToday(activeBudget.end_date) < 0 ? 'Referencia del período finalizado.' : `Saldo repartido en ${remainingDays} ${remainingDays === 1 ? 'día' : 'días'}.`}</p></div>
+                <p className="budget-daily-value amount">{formatCurrency(safeToSpendShown, currency, decimals)}</p>
               </div>
             </div>
-          </div>
+            <div className="budget-balance-footer">
+              <div className="budget-balance-stat"><h2 className="budget-caption"><ArrowDownLeft aria-hidden="true" className="h-4 w-4 text-brand-foreground" />Ingresos</h2><p className="amount">{formatCurrency(totalIncomeShown, currency, decimals)}</p></div>
+              <div className="budget-balance-stat"><h2 className="budget-caption"><ArrowUpRight aria-hidden="true" className="h-4 w-4 text-muted-foreground" />Gastos</h2><p className="amount">{formatCurrency(totalExpenseShown, currency, decimals)}</p></div>
+            </div>
+          </section>
 
-          {/* Ritmo del período */}
-          <PaceCard
-            startDate={activeBudget.start_date}
-            endDate={activeBudget.end_date}
-            spent={assignedSpent}
-            assigned={totalAssigned}
-            currency={currency}
-            decimals={decimals}
-          />
+          <PaceCard compact startDate={activeBudget.start_date} endDate={activeBudget.end_date} spent={assignedSpent} assigned={totalAssigned} currency={currency} decimals={decimals} />
 
-          {/* Charts */}
-          <div className="grid md:grid-cols-2 gap-6">
-            {pieData.length > 0 && (
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-lg">Distribución de Gastos</CardTitle>
-                  <CardDescription>Período actual</CardDescription>
-                </CardHeader>
-                <CardContent className="h-[220px]">
-                  <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
-                    <PieChart>
-                      <Pie
-                        data={pieData}
-                        cx="50%"
-                        cy="50%"
-                        innerRadius={60}
-                        outerRadius={80}
-                        paddingAngle={5}
-                        dataKey="value"
-                      >
-                        {pieData.map((entry, index) => (
-                          <Cell
-                            key={`cell-${index}`}
-                            fill={entry.color}
-                            stroke="var(--card)"
-                            strokeWidth={2}
-                          />
-                        ))}
-                      </Pie>
-                      <Tooltip
-                        content={<ChartTooltip format={(v) => formatCurrency(v, currency, decimals)} />}
-                      />
-                    </PieChart>
-                  </ResponsiveContainer>
-                </CardContent>
-              </Card>
-            )}
-
-            {monthlyData.length > 0 && (
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-lg">Tendencia Mensual</CardTitle>
-                  <CardDescription>Últimos 6 meses</CardDescription>
-                </CardHeader>
-                <CardContent className="h-[220px]">
-                  <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
-                    <BarChart data={monthlyData} margin={{ top: 5, right: 5, left: -15, bottom: 0 }}>
-                      <defs>
-                        <linearGradient id="barIngresos" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor="var(--brand)" stopOpacity={1} />
-                          <stop offset="100%" stopColor="var(--brand)" stopOpacity={0.45} />
-                        </linearGradient>
-                        <linearGradient id="barGastos" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor="var(--danger)" stopOpacity={1} />
-                          <stop offset="100%" stopColor="var(--danger)" stopOpacity={0.45} />
-                        </linearGradient>
-                      </defs>
-                      <CartesianGrid strokeDasharray="3 3" stroke="var(--foreground)" strokeOpacity={0.1} vertical={false} />
-                      <XAxis
-                        dataKey="month"
-                        tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }}
-                        tickLine={false}
-                        axisLine={false}
-                      />
-                      <YAxis
-                        tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }}
-                        tickLine={false}
-                        axisLine={false}
-                        tickFormatter={(v) => {
-                          if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(1)}M`
-                          if (v >= 1_000) return `${(v / 1_000).toFixed(0)}K`
-                          return v
-                        }}
-                      />
-                      <Tooltip
-                        cursor={{ fill: 'var(--foreground)', fillOpacity: 0.05 }}
-                        content={
-                          <ChartTooltip
-                            format={(v) => formatCurrency(v, currency, decimals)}
-                            colors={{ ingresos: 'var(--brand)', gastos: 'var(--danger)' }}
-                          />
-                        }
-                      />
-                      <Legend
-                        iconType="circle"
-                        iconSize={8}
-                        wrapperStyle={{ fontSize: '12px', color: 'var(--muted-foreground)' }}
-                      />
-                      <Bar dataKey="ingresos" name="Ingresos" fill="url(#barIngresos)" radius={[4, 4, 0, 0]} />
-                      <Bar dataKey="gastos" name="Gastos" fill="url(#barGastos)" radius={[4, 4, 0, 0]} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </CardContent>
-              </Card>
-            )}
-          </div>
-
-          {/* Top expenses */}
-          {topExpenses.length > 0 && (
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-lg">Gastos más grandes</CardTitle>
-                <CardDescription>Top 5 del período actual</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-2">
-                  {topExpenses.map((t, i) => (
-                    <div key={t.id} className="flex items-center gap-3 py-1.5">
-                      <span className="text-xs font-bold text-muted-foreground w-5 text-right">{i + 1}</span>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium truncate">{t.detail || t.categories?.name || 'Sin detalle'}</p>
-                        <p className="text-xs text-muted-foreground">{t.categories?.name} · {t.date}</p>
+          <section className="budget-section" aria-labelledby="envelopes-to-review">
+            <div className="budget-section-heading">
+              <div className="flex min-w-0 flex-wrap items-center gap-2"><h2 id="envelopes-to-review">Sobres para revisar</h2>
+                {tightEnvelopes.length > 0 && <span className="rounded-md bg-caution-soft px-2 py-1 text-[11px] text-caution-foreground">{tightEnvelopes.length} por revisar</span>}
+              </div>
+              <Link href={`/dashboard/envelopes?budget=${activeBudget.id}`} className="budget-text-link">Ver sobres <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5" /></Link>
+            </div>
+            {envelopes.length === 0 ? (
+              <div className="budget-alert flex flex-wrap items-center justify-between gap-3"><p className="text-sm text-muted-foreground">Todavía no repartiste este período en sobres.</p>
+                {canEdit && <Link href={`/dashboard/envelopes?budget=${activeBudget.id}`} className="budget-text-link">Asignar sobres <ArrowRight className="h-4 w-4" /></Link>}
+              </div>
+            ) : tightEnvelopes.length === 0 ? (
+              <p className="flex items-center gap-2 text-sm text-muted-foreground"><CheckCircle2 className="h-4 w-4 text-positive shrink-0" />Todos tus sobres van holgados por ahora.</p>
+            ) : (
+              <div className="budget-alerts">
+                {tightEnvelopes.map(env => {
+                  const over = env.spent > env.assigned
+                  const percentage = env.fraction * 100
+                  return (
+                    <Link key={env.categoryId} href={`/dashboard/envelopes?budget=${activeBudget.id}`} className="budget-alert pressable"
+                      data-tone={over ? 'danger' : percentage >= 80 ? 'caution' : 'brand'} aria-label={`Revisar sobre ${env.name}`}>
+                      <div className="flex items-center justify-between gap-2"><span className="flex min-w-0 items-center gap-2 text-sm font-medium"><span className="budget-category-icon" aria-hidden="true">{env.icon || <Wallet className="h-4 w-4" />}</span><span className="break-words">{env.name}</span></span>
+                        <span className={`shrink-0 rounded-md px-1.5 py-1 text-[11px] font-medium ${over ? 'surface-danger' : percentage >= 80 ? 'surface-caution' : 'surface-neutral'}`}>{over ? 'Sobregiro' : `${Math.round(percentage)}% usado`}</span>
                       </div>
-                      <span className="text-sm font-semibold amount text-right">
-                        {formatCurrency(parseAmount(t.amount), currency, decimals)}
+                      <span className="budget-meter-wrap"><span className="budget-meter" role="progressbar" aria-label={`Gasto de ${env.name}`} aria-valuenow={Math.round(Math.min(percentage, 100))} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${Math.min(percentage, 100)}%` }} /></span>
+                        {paceFraction !== null && <span aria-hidden="true" className="budget-meter-marker" style={{ left: `calc(${Math.min(paceFraction * 100, 100)}% - 1px)` }} />}
                       </span>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          )}
-
-          {/* Top categories */}
-          {topCategories.length > 0 && (
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-lg">Categorías de mayor gasto</CardTitle>
-                <CardDescription>Top 5 del período actual</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-2">
-                  {topCategories.map((c, i) => {
-                    const percentage = totalExpense > 0 ? (c.total / totalExpense) * 100 : 0
-                    return (
-                      <div key={`${c.name}-${i}`} className="flex items-center gap-3 py-1.5">
-                        <span className="text-xs font-bold text-muted-foreground w-5 text-right">{i + 1}</span>
-                        <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: c.color }} />
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium truncate">
-                            {c.icon && <span className="mr-1">{c.icon}</span>}
-                            {c.name}
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            {c.count} {c.count === 1 ? 'movimiento' : 'movimientos'} · {percentage.toFixed(0)}% del gasto
-                          </p>
-                        </div>
-                        <span className="text-sm font-semibold amount text-right">
-                          {formatCurrency(c.total, currency, decimals)}
-                        </span>
-                      </div>
-                    )
-                  })}
-                </div>
-              </CardContent>
-            </Card>
-          )}
-
-          {/* Sobres — resumen; la asignación vive en /dashboard/envelopes */}
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-semibold tracking-tight">Sobres</h3>
-              <div className="flex items-center gap-2">
-                {envelopes.length > 0 && (
-                  <span className={`text-xs font-medium px-2.5 py-1 rounded-full tabular-nums ${
-                    unassigned < 0 ? 'surface-danger'
-                    : unassigned === 0 ? 'surface-positive'
-                    : 'surface-caution'
-                  }`}>
-                    {unassigned === 0 ? 'Todo asignado' : `${formatCurrency(unassigned, currency, decimals)} sin asignar`}
-                  </span>
-                )}
-                <Link href={`/dashboard/envelopes?budget=${activeBudget.id}`}>
-                  <Button variant="outline" size="sm">Ver sobres</Button>
-                </Link>
+                      <span className="budget-alert-footer"><span>{over ? 'Excedido por' : 'Quedan'} <strong className="amount">{formatCurrency(Math.abs(env.assigned - env.spent), currency, decimals)}</strong></span><span>de {formatCurrency(env.assigned, currency, decimals)}</span></span>
+                    </Link>
+                  )
+                })}
               </div>
-            </div>
+            )}
+            {envelopes.length > 0 && <p className="mt-3 text-xs text-muted-foreground">{unassigned === 0 ? 'Todos tus ingresos están asignados.' : <><span className={`amount ${unassigned < 0 ? 'text-danger-foreground' : ''}`}>{formatCurrency(Math.abs(unassigned), currency, decimals)}</span> {unassigned < 0 ? 'asignados por encima de tus ingresos.' : 'de tus ingresos todavía sin asignar.'}</>}</p>}
+          </section>
 
-            <Card>
-              <CardContent className="p-4">
-                {envelopes.length === 0 ? (
-                  <div className="text-center py-4">
-                    <Wallet className="w-8 h-8 mx-auto text-muted-foreground/30 mb-2" />
-                    <p className="text-sm text-muted-foreground mb-3">Todavía no repartiste este período en sobres.</p>
-                    {canEdit && (
-                      <Link href={`/dashboard/envelopes?budget=${activeBudget.id}`}>
-                        <Button variant="outline" size="sm">Asignar sobres</Button>
-                      </Link>
-                    )}
-                  </div>
-                ) : tightEnvelopes.length === 0 ? (
-                  <p className="flex items-center gap-2 text-sm text-muted-foreground py-1">
-                    <CheckCircle2 className="w-4 h-4 text-positive shrink-0" />
-                    Todos tus sobres van holgados por ahora.
-                  </p>
-                ) : (
-                  <div className="space-y-3">
-                    <p className="text-xs text-muted-foreground">Los que más apuran</p>
-                    {tightEnvelopes.map(env => {
-                      const percentage = Math.min(env.fraction * 100, 100)
-                      const over = env.spent > env.assigned
-                      return (
-                        <div key={env.categoryId} className="space-y-1.5">
-                          <div className="flex items-center justify-between gap-2 text-sm">
-                            <span className="flex items-center gap-1.5 min-w-0">
-                              {env.icon && <span>{env.icon}</span>}
-                              <span className="truncate font-medium">{env.name}</span>
-                            </span>
-                            <span className={`text-xs tabular-nums shrink-0 ${over ? 'text-danger-foreground font-medium' : 'text-muted-foreground'}`}>
-                              {formatCurrency(env.spent, currency, decimals)} / {formatCurrency(env.assigned, currency, decimals)}
-                            </span>
-                          </div>
-                          <div className="relative">
-                            <div className="h-1.5 bg-neutral-soft rounded-full overflow-hidden">
-                              <div
-                                className={`h-full rounded-full ${over ? 'bg-danger' : percentage >= 80 ? 'bg-caution' : 'bg-positive'}`}
-                                style={{ width: `${percentage}%` }}
-                              />
-                            </div>
-                            {paceFraction !== null && (
-                              <span
-                                className="absolute -top-1 -bottom-1 w-0.5 bg-foreground/50 rounded-full"
-                                style={{ left: `calc(${Math.min(paceFraction * 100, 100)}% - 1px)` }}
-                                title={`Ritmo del período: ${Math.round(paceFraction * 100)}%`}
-                              />
-                            )}
-                          </div>
-                        </div>
-                      )
-                    })}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+          <div className="budget-lower-grid">
+            <section className="budget-section" aria-labelledby="largest-expenses">
+              <div className="budget-section-heading"><h2 id="largest-expenses">Gastos más altos</h2><Link href={`/dashboard/transactions?budget=${activeBudget.id}&type=expense`} className="budget-text-link">Ver todos <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5" /></Link></div>
+              {topExpenses.length === 0 ? <p className="text-sm text-muted-foreground">Todavía no hay gastos en este período.</p> : (
+                <ol className="budget-expense-list">{topExpenses.map(t => <li key={t.id}>
+                  <span className="budget-category-icon" aria-hidden="true">{t.categories?.icon || <Wallet className="h-4 w-4" />}</span>
+                  <div className="min-w-0 flex-1"><p className="break-words text-sm font-medium">{t.detail || t.categories?.name || 'Sin detalle'}</p><p className="mt-0.5 text-xs text-muted-foreground">{t.categories?.name || 'Sin categoría'} · <time dateTime={t.date}>{parseDateString(t.date).toLocaleDateString('es-CR', { day: 'numeric', month: 'short' })}</time></p></div>
+                  <span className="budget-expense-amount amount">{formatCurrency(parseAmount(t.amount), currency, decimals)}</span>
+                </li>)}</ol>
+              )}
+            </section>
+            <section className="budget-section" aria-labelledby="category-spending">
+              <div className="budget-section-heading"><h2 id="category-spending">Categorías de mayor gasto</h2><span className="text-xs text-muted-foreground">Top 5</span></div>
+              {topCategories.length === 0 ? <p className="text-sm text-muted-foreground">La distribución aparecerá al registrar gastos.</p> : (
+                <ol className="budget-category-list">{topCategories.map((category, index) => {
+                  const percentage = totalExpense > 0 ? category.total / totalExpense * 100 : 0
+                  return <li key={`${category.name}-${index}`}>
+                    <div className="flex items-center justify-between gap-2"><p className="min-w-0 break-words text-xs">{category.icon && <span className="mr-1" aria-hidden="true">{category.icon}</span>}{category.name}</p><span className="amount shrink-0 text-xs font-medium">{formatCurrency(category.total, currency, decimals)}</span></div>
+                    <div className="budget-meter" role="progressbar" aria-label={`Porcentaje del gasto en ${category.name}`} aria-valuenow={Math.round(percentage)} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${percentage}%`, backgroundColor: category.color }} /></div>
+                    <p className="mt-1 text-[11px] text-muted-foreground">{category.count} {category.count === 1 ? 'movimiento' : 'movimientos'} · {Math.round(percentage)}% del gasto</p>
+                  </li>
+                })}</ol>
+              )}
+            </section>
           </div>
+
+          <details className="budget-trend">
+            <summary>Distribución completa y tendencia mensual</summary>
+            <div className="budget-lower-grid">
+              {pieData.length > 0 && <section className="budget-section" aria-label="Distribución completa de gastos"><h2 className="text-sm font-medium">Distribución de gastos</h2><div className="budget-trend-chart"><ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}><PieChart><Pie data={pieData} cx="50%" cy="50%" innerRadius={60} outerRadius={85} paddingAngle={4} dataKey="value" nameKey="name">{pieData.map((entry, index) => <Cell key={index} fill={entry.color} stroke="var(--card)" strokeWidth={2} />)}</Pie><Tooltip content={<ChartTooltip format={value => formatCurrency(value, currency, decimals)} />} /><Legend iconType="circle" iconSize={7} wrapperStyle={{ fontSize: 11 }} /></PieChart></ResponsiveContainer></div></section>}
+              <section className="budget-section" aria-label="Tendencia de los últimos seis meses"><h2 className="text-sm font-medium">Últimos 6 meses</h2><div className="budget-trend-chart"><ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
+                <BarChart data={monthlyData} margin={{ top: 8, right: 5, left: -15, bottom: 0 }}>
+                  <CartesianGrid stroke="var(--border)" vertical={false} /><XAxis dataKey="month" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} tickLine={false} axisLine={false} />
+                  <YAxis tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} tickLine={false} axisLine={false} tickFormatter={value => value >= 1_000_000 ? `${(value / 1_000_000).toFixed(1)}M` : value >= 1_000 ? `${(value / 1_000).toFixed(0)}K` : value} />
+                  <Tooltip cursor={{ fill: 'var(--foreground)', fillOpacity: .05 }} content={<ChartTooltip format={value => formatCurrency(value, currency, decimals)} colors={{ ingresos: 'var(--brand)', gastos: 'var(--muted-foreground)' }} />} />
+                  <Legend iconType="circle" iconSize={7} wrapperStyle={{ fontSize: 11 }} /><Bar dataKey="ingresos" name="Ingresos" fill="var(--brand)" radius={[4, 4, 0, 0]} /><Bar dataKey="gastos" name="Gastos" fill="var(--muted-foreground)" fillOpacity={.5} radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer></div></section>
+            </div>
+          </details>
         </>
       )}
     </div>

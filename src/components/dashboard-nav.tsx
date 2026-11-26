@@ -87,6 +87,7 @@ export function DashboardNav() {
             <Link
               key={link.href}
               href={link.href}
+              aria-current={active ? 'page' : undefined}
               className={`flex flex-col items-center justify-center w-full h-full pressable ${
                 active ? 'text-brand-foreground' : 'text-muted-foreground/60'
               }`}
@@ -107,6 +108,8 @@ export function DashboardNav() {
         {/* More menu trigger */}
         <button
           onClick={() => setMoreOpen(true)}
+          aria-label="Más opciones"
+          aria-expanded={moreOpen}
           className={`flex flex-col items-center justify-center w-full h-full pressable ${
             secondaryLinks.some(l => isActive(l.href)) ? 'text-brand-foreground' : 'text-muted-foreground/60'
           }`}
@@ -132,6 +135,7 @@ export function DashboardNav() {
                 <Link
                   key={link.href}
                   href={link.href}
+                  aria-current={active ? 'page' : undefined}
                   onClick={() => setMoreOpen(false)}
                   className={`flex items-center gap-3 p-3.5 rounded-xl pressable ${
                     active ? 'bg-brand-soft text-brand-foreground font-medium' : 'text-muted-foreground hover:bg-secondary/50'
@@ -167,13 +171,13 @@ export function DashboardNav() {
       )}
 
       {/* Desktop Sidebar */}
-      <nav className="hidden md:flex fixed left-0 top-0 bottom-0 w-64 bg-card border-r border-border/50 flex-col p-5">
+      <nav className="hidden md:flex fixed left-0 top-0 bottom-0 z-40 w-56 bg-card border-r border-border/50 flex-col p-5">
         <div className="flex items-center gap-2.5 mb-10">
           <div className="h-9 w-9 bg-zinc-900 rounded-xl flex items-center justify-center overflow-hidden shrink-0">
             <Image src="/icon-192.png" alt="Presupuesto" width={36} height={36} className="object-contain" />
           </div>
           <div className="min-w-0">
-            <span className="block font-bold text-lg tracking-tight leading-tight">Presupuesto</span>
+            <span className="block font-heading font-semibold text-base tracking-tight leading-tight">Presupuesto</span>
             {/* Con más de un presupuesto hace falta saber en cuál estás parado */}
             {groupName && (
               <span className="block text-[11px] text-muted-foreground truncate">{groupName}</span>
@@ -196,7 +200,8 @@ export function DashboardNav() {
                 )}
                 <Link
                   href={link.href}
-                  className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-all ${
+                  aria-current={active ? 'page' : undefined}
+                  className={`flex min-h-11 items-center gap-3 px-3 py-2.5 rounded-xl text-[13px] transition-colors ${
                     active
                       ? 'bg-brand-soft text-brand-foreground font-semibold'
                       : 'text-muted-foreground hover:text-foreground hover:bg-secondary'

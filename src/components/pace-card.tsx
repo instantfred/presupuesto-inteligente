@@ -55,6 +55,7 @@ export function PaceCard({
   assigned,
   currency,
   decimals,
+  compact = false,
 }: {
   startDate: string
   endDate: string
@@ -62,6 +63,7 @@ export function PaceCard({
   assigned: number
   currency: string
   decimals: number
+  compact?: boolean
 }) {
   const period = periodPace(startDate, endDate)
   if (!period || assigned <= 0) return null
@@ -75,6 +77,33 @@ export function PaceCard({
   const spentPercent = percent(pace.spentFraction)
   const finished = period.remainingDays === 0
   const canProject = !finished && period.elapsedFraction >= MIN_FRACTION_TO_PROJECT
+
+  if (compact) return (
+    <details className={`budget-pace ${style.badge}`}>
+      <summary>
+        <StatusIcon aria-hidden="true" className="h-5 w-5 shrink-0" />
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-medium">{finished ? style.pastLabel : style.label}</span>
+          <span className="mt-0.5 block text-xs text-muted-foreground">
+            {spentPercent}% de lo asignado usado · {finished
+              ? `Cierre: ${formatCurrency(spent, currency, decimals)}`
+              : canProject ? `Proyección al cierre: ${formatCurrency(pace.projected, currency, decimals)}`
+              : `${formatCurrency(spent, currency, decimals)} de ${formatCurrency(assigned, currency, decimals)}`}
+          </span>
+        </span>
+        <span className="budget-pace-preview" aria-hidden="true"><span style={{ width: `${Math.min(spentPercent, 100)}%` }} /><b style={{ left: `${Math.min(periodPercent, 100)}%` }} /></span>
+        <span className="budget-pace-cue">Ver ritmo</span>
+      </summary>
+      <div className="budget-pace-detail">
+        <p className="mb-3 text-xs text-muted-foreground">Ritmo del período · Día {period.elapsedDays} de {period.totalDays}{period.remainingDays > 0 && ` · faltan ${period.remainingDays}`}</p>
+        <div className="space-y-2">
+          <PaceBar label="Período" value={`${periodPercent}%`} percent={periodPercent} barClass="bg-muted-foreground/40" />
+          <PaceBar label="Gastado" value={`${spentPercent}%`} percent={spentPercent} barClass={style.bar} marker={periodPercent} />
+        </div>
+        <p className="mt-3 text-xs text-muted-foreground">Asignado: <span className="amount">{formatCurrency(assigned, currency, decimals)}</span>. La marca indica el avance de los días.</p>
+      </div>
+    </details>
+  )
 
   return (
     <div className="rounded-2xl border border-border/60 bg-card p-4 sm:p-5 space-y-3.5">

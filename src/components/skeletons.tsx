@@ -2,52 +2,15 @@ function Bone({ className = '' }: { className?: string }) {
   return <div className={`animate-pulse rounded-md bg-foreground/10 ${className}`} />
 }
 
-/** Dashboard: hero card + summary cards + envelope cards */
-export function DashboardSkeleton() {
+/** La carga mantiene la geometría de la nueva vista, en ambos temas. */
+export function DashboardSkeleton({ envelopes = false }: { envelopes?: boolean }) {
   return (
-    <div className="space-y-6">
-      {/* Period header */}
-      <div className="space-y-2">
-        <Bone className="h-8 w-48" />
-        <Bone className="h-4 w-64" />
-      </div>
-
-      {/* Hero card */}
-      <div className="rounded-2xl bg-zinc-900 p-6 space-y-6">
-        <div className="space-y-2">
-          <Bone className="h-3 w-32 !bg-zinc-700" />
-          <Bone className="h-12 w-56 !bg-zinc-700" />
-        </div>
-        <div className="grid grid-cols-3 gap-4 pt-4 border-t border-white/10">
-          {[1, 2, 3].map(i => (
-            <div key={i} className="space-y-1.5">
-              <Bone className="h-3 w-16 !bg-zinc-700" />
-              <Bone className="h-5 w-24 !bg-zinc-700" />
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Envelope cards */}
-      <div className="space-y-3">
-        <Bone className="h-5 w-20" />
-        {[1, 2].map(i => (
-          <div key={i} className="border rounded-xl p-4 space-y-3">
-            <div className="flex items-center gap-2">
-              <Bone className="h-3 w-3 rounded-full" />
-              <Bone className="h-5 w-32" />
-            </div>
-            {[1, 2, 3].map(j => (
-              <div key={j} className="border rounded-lg p-3 space-y-2">
-                <div className="flex justify-between">
-                  <Bone className="h-4 w-28" />
-                  <Bone className="h-4 w-20" />
-                </div>
-                <Bone className="h-1.5 w-full rounded-full" />
-              </div>
-            ))}
-          </div>
-        ))}
+    <div className="budget-workspace" role="status" aria-label={envelopes ? 'Cargando sobres' : 'Cargando resumen'}>
+      <div className="mb-6 space-y-3"><Bone className="h-3 w-36" /><Bone className="h-8 w-44" /><Bone className="h-4 w-56 max-w-full" /></div>
+      <div className="budget-balance space-y-5"><Bone className="h-3 w-28" /><Bone className="h-11 w-56 max-w-full" /><div className="budget-balance-footer">{[1, 2].map(i => <div key={i} className="space-y-2"><Bone className="h-3 w-16" /><Bone className="h-5 w-24 max-w-full" /></div>)}</div></div>
+      <Bone className="my-4 h-16 w-full rounded-xl" />
+      <div className="budget-section"><Bone className="mb-4 h-5 w-36" />
+        {envelopes ? [1, 2, 3, 4].map(i => <div key={i} className="flex items-center justify-between gap-4 border-b border-border py-5"><div className="flex-1 space-y-3"><Bone className="h-4 w-36 max-w-full" /><Bone className="h-1.5 w-full max-w-48" /></div><Bone className="h-5 w-20 shrink-0" /></div>) : <div className="budget-alerts">{[1, 2].map(i => <div key={i} className="budget-alert space-y-4"><Bone className="h-5 w-32 max-w-full" /><Bone className="h-1.5 w-full" /><Bone className="h-3 w-40 max-w-full" /></div>)}</div>}
       </div>
     </div>
   )

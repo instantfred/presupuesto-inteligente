@@ -87,9 +87,9 @@ function ExpenseList({ budgetId, categoryId, currency, decimals }: {
   )
 }
 
-export function EnvelopeExpenses({ budgetId, categoryId, categoryName, currency, decimals, summary, children }: {
+export function EnvelopeExpenses({ budgetId, categoryId, categoryName, currency, decimals, summary, children, compact = false }: {
   budgetId: string; categoryId: string; categoryName: string; currency: string; decimals: number
-  summary: ReactNode; children?: ReactNode
+  summary: ReactNode; children?: ReactNode; compact?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const panelId = useId()
@@ -98,9 +98,9 @@ export function EnvelopeExpenses({ budgetId, categoryId, categoryName, currency,
       <button type="button" aria-expanded={open} aria-controls={panelId}
         aria-label={`${open ? 'Ocultar' : 'Ver'} gastos de ${categoryName}`}
         onClick={() => setOpen(value => !value)}
-        className="block w-full rounded-md text-left hover:bg-secondary/50 focus-visible:outline-2 focus-visible:outline-ring">
+        className={`block w-full rounded-md text-left hover:bg-secondary/50 focus-visible:outline-2 focus-visible:outline-ring ${compact ? 'budget-expense-trigger' : ''}`}>
         {summary}
-        <span className="mt-1 flex min-h-8 items-center gap-1 text-xs text-muted-foreground">
+        <span className={compact ? 'sr-only' : 'mt-1 flex min-h-8 items-center gap-1 text-xs text-muted-foreground'}>
           <ChevronDown aria-hidden="true" className={`h-4 w-4 transition-transform ${open ? 'rotate-180' : ''}`} />
           {open ? 'Ocultar gastos' : 'Ver gastos'}
         </span>
