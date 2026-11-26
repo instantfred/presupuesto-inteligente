@@ -1,7 +1,6 @@
 'use client'
 
 import { useState, useRef, useEffect } from 'react'
-import { Button } from '@/components/ui/button'
 import { X } from 'lucide-react'
 
 const EMOJI_CATEGORIES: Record<string, string[]> = {

@@ -1,3 +1,4 @@
+import type { Database } from '@/types/database'
 import { createClient } from '@/utils/supabase/server'
 import { redirect } from 'next/navigation'
 import { SettingsForm } from './SettingsForm'
@@ -11,7 +12,8 @@ export default async function SettingsPage() {
 
   if (!user) redirect('/login')
 
-  const { data: groupId } = await supabase.rpc('ensure_user_group')
+  const { data: groupId, error: groupError } = await supabase.rpc('ensure_user_group')
+  if (groupError || !groupId) throw new Error('No se pudo cargar el presupuesto.')
 
   // Get user's family group info
   // Filtrado por grupo: sin esto, .single() reventaría si alguna vez
@@ -23,7 +25,7 @@ export default async function SettingsPage() {
     .eq('group_id', groupId)
     .maybeSingle()
 
-  const familyGroups = membersInfo?.family_groups as any
+  const familyGroups = membersInfo?.family_groups
   const currentGroup = Array.isArray(familyGroups) ? familyGroups[0] : familyGroups
   const groupName = currentGroup?.name || 'Mi grupo'
   const initialCurrency = currentGroup?.currency || 'USD'
@@ -35,7 +37,7 @@ export default async function SettingsPage() {
   const groups = (groupsData || []) as MyGroup[]
 
   // Get members with profile info
-  let members: any[] = []
+  let members: Database['public']['Functions']['get_group_members']['Returns'] = []
   if (groupId) {
     const { data } = await supabase.rpc('get_group_members', {
       target_group_id: groupId,
@@ -60,7 +62,7 @@ export default async function SettingsPage() {
         groupName={groupName}
         currentUserId={user.id}
         currentUserRole={role}
-        members={members}
+        members={members.map(m => ({ member_id: m.member_id || '', user_id: m.user_id || '', role: m.role || 'viewer', full_name: m.full_name || '', email: m.email || '', joined_at: m.joined_at || '' }))}
       />
     </div>
   )

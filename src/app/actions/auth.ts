@@ -7,7 +7,7 @@ export async function login(formData: FormData) {
   const email = formData.get('email') as string
   const password = formData.get('password') as string
 
-  if (!email || !password) {
+  if (typeof email !== 'string' || typeof password !== 'string' || !email || !password || email.length > 254 || password.length > 1024) {
     return { error: 'Por favor, ingresa correo y contraseña.' }
   }
 
@@ -30,13 +30,15 @@ export async function signup(formData: FormData) {
   const password = formData.get('password') as string
   const name = formData.get('name') as string
 
-  if (!email || !password || !name) {
+  if (typeof email !== 'string' || typeof password !== 'string' || typeof name !== 'string' || !email || !password || !name.trim() || name.length > 100 || email.length > 254 || password.length > 1024) {
     return { error: 'Por favor, completa todos los campos.' }
   }
 
   const supabase = await createClient()
 
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'
+
+  if (password.length < 12) return { error: 'La contraseña debe tener al menos 12 caracteres.' }
 
   const { data, error } = await supabase.auth.signUp({
     email,
@@ -50,16 +52,10 @@ export async function signup(formData: FormData) {
   })
 
   if (error) {
-    return { error: error.message }
+    return { error: 'No se pudo completar el registro. Revisa tus datos e inténtalo de nuevo.' }
   }
 
-  if (data.user) {
-    // Attempt to create a default family group for the new user.
-    // The trigger will automatically add them to family_members.
-    await supabase.from('family_groups').insert([
-      { name: `Familia de ${name}` }
-    ])
-  }
+  if (!data.session) return { success: 'Revisa tu correo para confirmar tu cuenta antes de iniciar sesión.' }
 
   redirect('/dashboard')
 }
@@ -67,7 +63,7 @@ export async function signup(formData: FormData) {
 export async function requestPasswordReset(formData: FormData) {
   const email = formData.get('email') as string
 
-  if (!email) {
+  if (typeof email !== 'string' || !email || email.length > 254) {
     return { error: 'Por favor, ingresa tu correo electrónico.' }
   }
 
@@ -89,12 +85,12 @@ export async function updatePassword(formData: FormData) {
   const password = formData.get('password') as string
   const confirmPassword = formData.get('confirmPassword') as string
 
-  if (!password || !confirmPassword) {
+  if (typeof password !== 'string' || typeof confirmPassword !== 'string' || !password || !confirmPassword || password.length > 1024) {
     return { error: 'Por favor, completa ambos campos.' }
   }
 
-  if (password.length < 6) {
-    return { error: 'La contraseña debe tener al menos 6 caracteres.' }
+  if (password.length < 12) {
+    return { error: 'La contraseña debe tener al menos 12 caracteres.' }
   }
 
   if (password !== confirmPassword) {

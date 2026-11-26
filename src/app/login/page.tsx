@@ -1,6 +1,6 @@
 'use client'
 
-import { Suspense, useState, useEffect } from 'react'
+import { Suspense, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { login } from '@/app/actions/auth'
 import { Button } from '@/components/ui/button'
@@ -11,13 +11,7 @@ import { AuthShell } from '@/components/auth-shell'
 
 function SessionExpiredBanner() {
   const searchParams = useSearchParams()
-  const [show, setShow] = useState(false)
-
-  useEffect(() => {
-    if (searchParams.get('error') === 'session_expired') {
-      setShow(true)
-    }
-  }, [searchParams])
+  const show = searchParams.get('error') === 'session_expired'
 
   if (!show) return null
 

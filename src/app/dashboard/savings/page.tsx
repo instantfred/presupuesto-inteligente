@@ -1,6 +1,7 @@
 'use client'
 
-import { useState, useEffect, useActionState } from 'react'
+import { useState, useEffect, useActionState, useCallback } from 'react'
+import { fetchAllRows } from '@/utils/fetch-all-rows'
 import { createClient } from '@/utils/supabase/client'
 import {
   createSavingsGoal,
@@ -12,7 +13,6 @@ import {
   deleteContribution,
 } from '@/app/actions/savings'
 import { Target, Trophy, Archive, ChevronDown, ChevronUp } from 'lucide-react'
-import { parseAmount } from '@/utils/currency'
 import { requireAuth } from '@/utils/auth-guard'
 import { useConfirm } from '@/components/confirm-dialog'
 import { useToast } from '@/components/toast'
@@ -46,17 +46,13 @@ type Contribution = {
 
 export default function SavingsPage() {
   const { canEdit } = useMyRole()
-  const [createState, createAction, isCreating] = useActionState(createSavingsGoal, null)
-  const [updateState, updateAction, isUpdating] = useActionState(updateSavingsGoal, null)
-  const [contribState, contribAction, isContributing] = useActionState(addContribution, null)
+
 
   const [mode, setMode] = useState<1 | 2>(1)
   const [targetAmount, setTargetAmount] = useState<number>(0)
   const [frequency, setFrequency] = useState<'monthly' | 'bi-weekly'>('monthly')
   const [deadline, setDeadline] = useState<string>('')
   const [periodicCapacity, setPeriodicCapacity] = useState<number>(0)
-  const [calculatedQuota, setCalculatedQuota] = useState<number>(0)
-  const [calculatedDate, setCalculatedDate] = useState<string>('')
 
   const [goals, setGoals] = useState<Goal[]>([])
   const [contributions, setContributions] = useState<Contribution[]>([])
@@ -71,14 +67,14 @@ export default function SavingsPage() {
   const confirm = useConfirm()
   const { toast } = useToast()
 
-  async function loadData() {
+  const loadData = useCallback(() => requireAuth().then(async (user) => {
+    if (!user) return
+
     try {
       setLoadError(null)
-      const user = await requireAuth()
-      if (!user) return
       const supabase = createClient()
-      const { data: groupId } = await supabase.rpc('ensure_user_group')
-      if (!groupId) return
+      const { data: groupId, error: groupError } = await supabase.rpc('ensure_user_group')
+      if (groupError || !groupId) throw new Error('No se pudo cargar el presupuesto')
 
       const { data: groupData } = await supabase
         .from('family_groups')
@@ -92,70 +88,46 @@ export default function SavingsPage() {
       }
 
       const [goalsResult, contribsResult] = await Promise.all([
-        supabase
-          .from('savings_goals')
-          .select('*')
-          .eq('group_id', groupId)
-          .order('created_at', { ascending: false }),
-        supabase
-          .from('savings_contributions')
-          .select('*')
-          .eq('group_id', groupId)
-          .order('date', { ascending: false }),
+        fetchAllRows((from, to) => supabase.from('savings_goals').select('*').eq('group_id', groupId).order('created_at', { ascending: false }).order('id').range(from, to)),
+        fetchAllRows((from, to) => supabase.from('savings_contributions').select('*').eq('group_id', groupId).order('date', { ascending: false }).order('id').range(from, to)),
       ])
 
-      setGoals(goalsResult.data || [])
+      setGoals((goalsResult.data || []).map(g => ({ ...g, frequency: g.frequency || 'monthly', created_at: g.created_at || '' })))
       setContributions(contribsResult.data || [])
     } catch {
       setLoadError('Error al cargar las metas de ahorro.')
     }
+
+  }), [])
+
+  const [createState, createAction, isCreating] = useActionState(async (previous: unknown, form: FormData) => {
+    const result = await createSavingsGoal(previous, form)
+    if (result.success) {  await loadData() }
+    return result
+  }, null)
+  const [updateState, updateAction, isUpdating] = useActionState(async (previous: unknown, form: FormData) => {
+    const result = await updateSavingsGoal(previous, form)
+    if (result.success) { setEditingGoal(null); await loadData() }
+    return result
+  }, null)
+  const [contribState, contribAction, isContributing] = useActionState(async (previous: unknown, form: FormData) => {
+    const result = await addContribution(previous, form)
+    if (result.success) { setContributingGoalId(null); await loadData() }
+    return result
+  }, null)
+
+  useEffect(() => { loadData() }, [loadData])
+
+  const daysPerPeriod = frequency === 'monthly' ? 30 : 15
+  const diffDays = deadline ? daysFromToday(deadline) : 0
+  const calculatedQuota = mode === 1 && targetAmount > 0 && diffDays > 0
+    ? targetAmount / Math.max(1, diffDays / daysPerPeriod) : 0
+  let calculatedDate = ''
+  if (mode === 2 && targetAmount > 0 && periodicCapacity > 0) {
+    const targetDate = new Date()
+    targetDate.setDate(targetDate.getDate() + (targetAmount / periodicCapacity) * daysPerPeriod)
+    calculatedDate = targetDate.toLocaleDateString('es-ES', { year: 'numeric', month: 'long', day: 'numeric' })
   }
-
-  useEffect(() => { loadData() }, [])
-
-  useEffect(() => {
-    if (createState?.success) loadData()
-  }, [createState])
-
-  useEffect(() => {
-    if (updateState?.success) {
-      setEditingGoal(null)
-      loadData()
-    }
-  }, [updateState])
-
-  useEffect(() => {
-    if (contribState?.success) {
-      setContributingGoalId(null)
-      loadData()
-    }
-  }, [contribState])
-
-  const DAYS_PER_MONTH = 30
-  const DAYS_PER_BIWEEK = 15
-
-  function daysPerPeriod(freq: string) {
-    return freq === 'monthly' ? DAYS_PER_MONTH : DAYS_PER_BIWEEK
-  }
-
-  useEffect(() => {
-    if (mode === 1 && targetAmount > 0 && deadline) {
-      const diffDays = daysFromToday(deadline)
-      if (diffDays > 0) {
-        let periods = diffDays / daysPerPeriod(frequency)
-        if (periods < 1) periods = 1
-        setCalculatedQuota(targetAmount / periods)
-      } else {
-        setCalculatedQuota(0)
-      }
-    } else if (mode === 2 && targetAmount > 0 && periodicCapacity > 0) {
-      const periodsRequired = targetAmount / periodicCapacity
-      const daysRequired = periodsRequired * daysPerPeriod(frequency)
-      const targetDate = new Date()
-      targetDate.setDate(targetDate.getDate() + daysRequired)
-      setCalculatedDate(targetDate.toLocaleDateString('es-ES', { year: 'numeric', month: 'long', day: 'numeric' }))
-    }
-  }, [mode, targetAmount, deadline, periodicCapacity, frequency])
 
   async function handleDelete(goal: Goal) {
     const ok = await confirm({

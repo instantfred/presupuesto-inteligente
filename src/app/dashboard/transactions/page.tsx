@@ -1,5 +1,8 @@
 'use client'
 
+import type { Row } from '@/types/database'
+import { serializeCSV } from '@/utils/csv'
+
 import { Suspense, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { createClient } from '@/utils/supabase/client'
@@ -61,12 +64,12 @@ function TransactionsView({ initialBudget, initialCategory, initialType }: {
   const [loadingMore, setLoadingMore] = useState(false)
   // Al cambiar un filtro se deja la lista anterior a la vista, atenuada, en vez
   // de volver al skeleton: filtrar ya no es instantáneo (va al servidor).
-  const [refreshing, setRefreshing] = useState(false)
+  const [completedRequest, setCompletedRequest] = useState<{ filters: TransactionFilters; reloadKey: number } | null>(null)
   // Se incrementa para volver a pedir la primera página (p. ej. tras un gasto
   // registrado desde la captura rápida)
   const [reloadKey, setReloadKey] = useState(0)
   const [exporting, setExporting] = useState(false)
-  const [budgets, setBudgets] = useState<any[]>([])
+  const [budgets, setBudgets] = useState<Pick<Row<'budgets'>, 'id' | 'name' | 'start_date' | 'end_date' | 'archived'>[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   const [loading, setLoading] = useState(true)
   const [currency, setCurrency] = useState('USD')
@@ -88,10 +91,10 @@ function TransactionsView({ initialBudget, initialCategory, initialType }: {
   const { toast } = useToast()
   const { canEdit } = useMyRole()
 
-  const handleDelete = async (t: any) => {
+  const handleDelete = async (t: ListedTransaction) => {
     const ok = await confirm({
       title: 'Eliminar movimiento',
-      description: `¿Eliminar "${t.categories?.name || 'movimiento'}" por ${formatCurrency(Math.abs(t.amount), currency, decimals)}?`,
+      description: `¿Eliminar "${t.categories?.name || 'movimiento'}" por ${formatCurrency(Math.abs(parseAmount(t.amount)), currency, decimals)}?`,
       confirmLabel: 'Eliminar',
       variant: 'danger',
     })
@@ -146,7 +149,7 @@ function TransactionsView({ initialBudget, initialCategory, initialType }: {
         // Auto-select the current period budget
         const today = todayLocal()
         const currentBudget = allBudgets.find(
-          (b: any) => b.start_date <= today && b.end_date >= today
+          (b) => b.start_date <= today && b.end_date >= today
         )
         if (!initialBudget && currentBudget) {
           setFilterBudgetId(currentBudget.id)
@@ -169,7 +172,7 @@ function TransactionsView({ initialBudget, initialCategory, initialType }: {
   }, [filterSearch])
 
   // Build a map from category id -> parent color
-  function getParentColor(cat: any): string | null {
+  function getParentColor(cat: Category | null): string | null {
     if (!cat) return null
     if (cat.parent_id) {
       const parent = categories.find(c => c.id === cat.parent_id)
@@ -225,11 +228,12 @@ function TransactionsView({ initialBudget, initialCategory, initialType }: {
       : null
   ), [groupId, filterBudgetId, filterType, filterCategoryIds, filterDateFrom, filterDateTo, searchTerm])
 
+  const refreshing = filters !== null && (completedRequest?.filters !== filters || completedRequest?.reloadKey !== reloadKey)
+
   // Primera página cada vez que cambia un filtro
   useEffect(() => {
     if (!filters) return
     let active = true
-    setRefreshing(true)
     fetchTransactions(filters, { limit: TRANSACTIONS_PAGE_SIZE })
       .then(page => {
         if (!active) return
@@ -242,7 +246,7 @@ function TransactionsView({ initialBudget, initialCategory, initialType }: {
       })
       .finally(() => {
         if (!active) return
-        setRefreshing(false)
+        setCompletedRequest({ filters, reloadKey })
         setLoading(false)
       })
     return () => { active = false }
@@ -295,7 +299,7 @@ function TransactionsView({ initialBudget, initialCategory, initialType }: {
   }
 
   // Group transactions by date
-  const grouped = filtered.reduce<Record<string, any[]>>((acc, t) => {
+  const grouped = filtered.reduce<Record<string, ListedTransaction[]>>((acc, t) => {
     const date = t.date
     if (!acc[date]) acc[date] = []
     acc[date].push(t)
@@ -322,18 +326,13 @@ function TransactionsView({ initialBudget, initialCategory, initialType }: {
         t.date,
         t.type === 'income' ? 'Ingreso' : 'Gasto',
         categoryById.get(t.category_id)?.name || 'Sin categoría',
-        (t.detail || '').replace(/"/g, '""'),
+        t.detail || '',
         parseAmount(t.amount).toFixed(decimals),
         t.budget_name || '',
       ])
 
-      const csvContent = [
-        headers.join(','),
-        ...csvRows.map(row => row.map(cell => `"${cell}"`).join(',')),
-      ].join('\n')
-
-      const BOM = '﻿'
-      const blob = new Blob([BOM + csvContent], { type: 'text/csv;charset=utf-8;' })
+      const csvContent = serializeCSV([headers, ...csvRows])
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url
@@ -507,7 +506,7 @@ function TransactionsView({ initialBudget, initialCategory, initialType }: {
               </div>
 
               {/* Rows */}
-              {grouped[date].map((t: any) => {
+              {grouped[date].map((t: ListedTransaction) => {
                 const amount = parseAmount(t.amount)
                 const isIncome = t.type === 'income'
                 const parentColor = getParentColor(t.categories)

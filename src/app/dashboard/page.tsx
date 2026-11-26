@@ -1,11 +1,15 @@
 'use client'
 
+import type { Row } from '@/types/database'
+
+import { fetchBudgetTotals, type BudgetCategoryTotal } from '@/utils/budget-totals'
+import { fetchAllRows } from '@/utils/fetch-all-rows'
 import { createClient } from '@/utils/supabase/client'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import Link from 'next/link'
 import { Wallet, ArrowRight, Calendar, AlertTriangle, CheckCircle2, ChevronDown } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, useCallback } from 'react'
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid, Legend } from 'recharts'
 import { formatCurrency, parseAmount } from '@/utils/currency'
 import { requireAuth } from '@/utils/auth-guard'
@@ -47,92 +51,89 @@ export default function DashboardPage() {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [currency, setCurrency] = useState('USD')
   const [decimals, setDecimals] = useState(2)
-  const [activeBudget, setActiveBudget] = useState<any>(null)
-  const [budgets, setBudgets] = useState<any[]>([])
-  const [transactions, setTransactions] = useState<any[]>([])
+  const [activeBudget, setActiveBudget] = useState<Row<'budgets'> | null>(null)
+  const [budgets, setBudgets] = useState<Row<'budgets'>[]>([])
+  const [transactions, setTransactions] = useState<BudgetCategoryTotal[]>([])
+  const [topExpenses, setTopExpenses] = useState<{ id: string; amount: number; detail: string | null; date: string; categories: { name: string; icon: string | null; color: string | null } | null }[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   const [envelopes, setEnvelopes] = useState<Envelope[]>([])
   const { canEdit, groupName } = useMyRole()
   const [budgetSelectorOpen, setBudgetSelectorOpen] = useState(false)
   const [monthlyData, setMonthlyData] = useState<{ month: string; ingresos: number; gastos: number }[]>([])
 
-  async function loadData(budgetId?: string) {
+  const loadData = useCallback((budgetId?: string) => requireAuth().then(async (user) => {
+    if (!user) return
+
     try {
-      setLoadError(null)
       await withTimeout((async () => {
-      const user = await requireAuth()
-      if (!user) return
-      const supabase = createClient()
+        setLoadError(null)
+        const supabase = createClient()
 
-      const { data: groupId, error: groupError } = await supabase.rpc('ensure_user_group')
+        const { data: groupId, error: groupError } = await supabase.rpc('ensure_user_group')
 
-      if (groupError || !groupId) {
-        setLoadError('No se pudo cargar tu grupo. Intenta recargar la página.')
-        setLoading(false)
-        return
-      }
+        if (groupError || !groupId) {
+          setLoadError('No se pudo cargar tu grupo. Intenta recargar la página.')
+          setLoading(false)
+          return
+        }
 
-      const { data: groupData } = await supabase
-        .from('family_groups')
-        .select('currency, decimals')
-        .eq('id', groupId)
-        .single()
+        const { data: groupData, error: settingsError } = await supabase
+          .from('family_groups')
+          .select('currency, decimals')
+          .eq('id', groupId)
+          .single()
 
-      if (groupData) {
-        setCurrency(groupData.currency || 'USD')
-        setDecimals(groupData.decimals ?? 2)
-      }
+        if (settingsError) throw settingsError
+        if (groupData) {
+          setCurrency(groupData.currency || 'USD')
+          setDecimals(groupData.decimals ?? 2)
+        }
 
-      const { data: allBudgets } = await supabase
-        .from('budgets')
-        .select('*')
-        .eq('group_id', groupId)
-        .eq('archived', false)
-        .order('start_date', { ascending: false })
+        const { data: allBudgets, error: budgetsError } = await supabase
+          .from('budgets')
+          .select('*')
+          .eq('group_id', groupId)
+          .eq('archived', false)
+          .order('start_date', { ascending: false })
 
-      setBudgets(allBudgets || [])
+        if (budgetsError) throw budgetsError
+        setBudgets(allBudgets || [])
 
-      const budget = budgetId
-        ? allBudgets?.find(b => b.id === budgetId)
-        : allBudgets?.[0]
+        const budget = budgetId
+          ? allBudgets?.find(b => b.id === budgetId)
+          : allBudgets?.[0]
 
-      setActiveBudget(budget ?? null)
+        setActiveBudget(budget ?? null)
 
-      if (budget) {
-        const [txsResult, catsResult, envsResult] = await Promise.all([
-          supabase
-            .from('transactions')
-            .select('*, categories(name, color, type, icon)')
-            .eq('budget_id', budget.id),
-          supabase
-            .from('categories')
-            .select('*')
-            .eq('group_id', groupId)
-            .order('name'),
-          supabase
-            .from('budget_envelopes')
-            .select('*')
-            .eq('budget_id', budget.id),
-        ])
+        if (budget) {
+          const [txsResult, catsResult, envsResult, topResult] = await Promise.all([
+            fetchBudgetTotals(groupId, budget.id),
+            fetchAllRows((from, to) => supabase.from('categories').select('*').eq('group_id', groupId).order('id').range(from, to)),
+            fetchAllRows((from, to) => supabase.from('budget_envelopes').select('*').eq('group_id', groupId).eq('budget_id', budget.id).order('id').range(from, to)),
+            supabase.from('transactions').select('id, amount, detail, date, categories(name, icon, color)').eq('group_id', groupId).eq('budget_id', budget.id).eq('type', 'expense').order('amount', { ascending: false }).order('id').limit(5),
+          ])
+          if (topResult.error) throw topResult.error
+          setTopExpenses(topResult.data as unknown as typeof topExpenses)
+          setTransactions(txsResult.data || [])
+          setCategories((catsResult.data || []).map(c => ({ ...c, color: c.color || '#888888' })))
+          setEnvelopes(envsResult.data || [])
+        } else {
+          setTopExpenses([])
+          setTransactions([])
+          setCategories([])
+          setEnvelopes([])
+        }
 
-        setTransactions(txsResult.data || [])
-        setCategories(catsResult.data || [])
-        setEnvelopes(envsResult.data || [])
-      } else {
-        setTransactions([])
-        setCategories([])
-        setEnvelopes([])
-      }
+        // Tendencia de los últimos 6 meses: Postgres devuelve un total por mes
+        // en vez de todas las transacciones del período
+        const reference = parseDateString(todayLocal())
+        const { data: totals, error: totalsError } = await supabase.rpc('monthly_totals', {
+          p_group_id: groupId,
+          p_from: monthlyRangeStart(reference, TREND_MONTHS),
+        })
 
-      // Tendencia de los últimos 6 meses: Postgres devuelve un total por mes
-      // en vez de todas las transacciones del período
-      const reference = parseDateString(todayLocal())
-      const { data: totals } = await supabase.rpc('monthly_totals', {
-        p_group_id: groupId,
-        p_from: monthlyRangeStart(reference, TREND_MONTHS),
-      })
-
-      setMonthlyData(buildMonthlySeries(totals || [], reference, TREND_MONTHS))
+        if (totalsError) throw totalsError
+        setMonthlyData(buildMonthlySeries((totals || []).map(t => ({ month: t.month || '', income: t.income || 0, expense: t.expense || 0 })), reference, TREND_MONTHS))
       })())
     } catch (e) {
       setLoadError(e instanceof TimeoutError
@@ -141,9 +142,10 @@ export default function DashboardPage() {
     } finally {
       setLoading(false)
     }
-  }
 
-  useEffect(() => { loadData() }, [])
+  }), [])
+
+  useEffect(() => { loadData() }, [loadData])
 
   useTransactionsChanged(() => { loadData(activeBudget?.id) })
 
@@ -255,13 +257,6 @@ export default function DashboardPage() {
     return Object.values(byCategory) as { name: string; value: number; color: string }[]
   }, [transactions])
 
-  const topExpenses = useMemo(() => {
-    return transactions
-      .filter(t => t.type === 'expense')
-      .sort((a, b) => parseAmount(b.amount) - parseAmount(a.amount))
-      .slice(0, 5)
-  }, [transactions])
-
   const topCategories = useMemo(() => {
     const byCategory = transactions
       .filter(t => t.type === 'expense')
@@ -278,7 +273,7 @@ export default function DashboardPage() {
           }
         }
         acc[key].total += parseAmount(t.amount)
-        acc[key].count += 1
+        acc[key].count += Number(t.count)
         return acc
       }, {} as Record<string, { name: string; color: string; icon: string | null; total: number; count: number }>)
 

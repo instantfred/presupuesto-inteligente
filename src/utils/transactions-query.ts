@@ -55,6 +55,16 @@ export async function fetchTransactions(
   filters: TransactionFilters,
   { limit, offset = 0 }: { limit: number | null; offset?: number }
 ): Promise<TransactionsPage> {
+  if (limit === null) {
+    const result: TransactionsPage = { rows: [], count: 0, income: 0, expense: 0 }
+    do {
+      const page = await fetchTransactions(filters, { limit: 500, offset: result.rows.length })
+      if (result.rows.length === 0) Object.assign(result, { count: page.count, income: page.income, expense: page.expense })
+      if (!page.rows.length && result.rows.length < result.count) throw new Error('La exportación cambió durante la descarga. Inténtalo de nuevo.')
+      result.rows.push(...page.rows)
+    } while (result.rows.length < result.count)
+    return result
+  }
   const supabase = createClient()
 
   const { data, error } = await supabase.rpc('search_transactions', {

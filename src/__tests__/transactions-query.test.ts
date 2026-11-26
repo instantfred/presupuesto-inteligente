@@ -18,7 +18,7 @@ const baseFilters = {
   search: '',
 }
 
-function rpcReturns(rows: any[]) {
+function rpcReturns(rows: unknown[]) {
   rpc.mockResolvedValue({ data: rows, error: null })
 }
 
@@ -74,7 +74,7 @@ describe('fetchTransactions', () => {
   it('acepta limit null para traer todo (exportación)', async () => {
     rpcReturns([])
     await fetchTransactions(baseFilters, { limit: null })
-    expect(argsOf().p_limit).toBeNull()
+    expect(argsOf().p_limit).toBe(500)
   })
 
   it('saca los totales del set completo y los quita de las filas', async () => {

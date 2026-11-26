@@ -1,50 +1,27 @@
-const CACHE_NAME = 'presupuesto-v2'
+const CACHE_NAME = 'presupuesto-public-v3'
+const PUBLIC_ASSETS = ['/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/icon.svg']
 
-// Install — cache app shell
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll([
-        '/dashboard',
-        '/login',
-        '/icon-192.png',
-        '/icon-512.png',
-      ])
-    })
-  )
-  self.skipWaiting()
+  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(PUBLIC_ASSETS)).then(() => self.skipWaiting()))
 })
 
-// Activate — clean old caches
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((names) =>
-      Promise.all(
-        names.filter((name) => name !== CACHE_NAME).map((name) => caches.delete(name))
-      )
-    )
+    caches.keys().then((names) => Promise.all(
+      names.filter((name) => name.startsWith('presupuesto-') && name !== CACHE_NAME).map((name) => caches.delete(name))
+    )).then(() => self.clients.claim())
   )
-  self.clients.claim()
 })
 
-// Fetch — network first, fallback to cache
 self.addEventListener('fetch', (event) => {
-  // Skip non-GET, non-http(s), and API/auth requests
-  if (event.request.method !== 'GET') return
-  if (!event.request.url.startsWith('http')) return
   const url = new URL(event.request.url)
-  if (url.pathname.startsWith('/api') || url.pathname.startsWith('/auth')) return
-
-  event.respondWith(
-    fetch(event.request)
-      .then((response) => {
-        // Cache successful page responses
-        if (response.ok && response.type === 'basic') {
-          const clone = response.clone()
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone))
-        }
-        return response
-      })
-      .catch(() => caches.match(event.request))
-  )
+  // Nunca guardar HTML privado, RSC, endpoints, sesiones ni respuestas de Supabase.
+  if (event.request.method !== 'GET' || url.origin !== self.location.origin || url.search || !PUBLIC_ASSETS.includes(url.pathname)) return
+  event.respondWith(caches.open(CACHE_NAME).then(async (cache) => {
+    const cached = await cache.match(event.request)
+    if (cached) return cached
+    const response = await fetch(event.request)
+    if (response.ok && response.type === 'basic') await cache.put(event.request, response.clone())
+    return response
+  }))
 })

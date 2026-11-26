@@ -1,6 +1,10 @@
 'use client'
 
-import { useActionState, useEffect, useState } from 'react'
+import type { Row } from '@/types/database'
+
+import { useActionState, useEffect, useState, useCallback } from 'react'
+import { requireAuth } from '@/utils/auth-guard'
+import { fetchAllRows } from '@/utils/fetch-all-rows'
 import { createClient } from '@/utils/supabase/client'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -28,9 +32,9 @@ import { EmptyState } from '@/components/empty-state'
 import { useMyRole } from '@/hooks/use-my-role'
 
 export default function BudgetsPage() {
-  const [state, formAction, isPending] = useActionState(createBudget, null)
+
   const { canEdit } = useMyRole()
-  const [budgets, setBudgets] = useState<any[]>([])
+  const [budgets, setBudgets] = useState<Row<'budgets'>[]>([])
   const [loading, setLoading] = useState(true)
   const [archivedOpen, setArchivedOpen] = useState(false)
   const [actionLoading, setActionLoading] = useState<string | null>(null)
@@ -39,29 +43,22 @@ export default function BudgetsPage() {
 
   const [loadError, setLoadError] = useState<string | null>(null)
   const [clientError, setClientError] = useState<string | null>(null)
-  const [cloningFrom, setCloningFrom] = useState<any>(null)
+  const [cloningFrom, setCloningFrom] = useState<Row<'budgets'> | null>(null)
   const [cloneLoading, setCloneLoading] = useState(false)
-  const [editingBudget, setEditingBudget] = useState<any>(null)
+  const [editingBudget, setEditingBudget] = useState<Row<'budgets'> | null>(null)
   const [editLoading, setEditLoading] = useState(false)
 
-  async function loadBudgets() {
+  const loadBudgets = useCallback(() => requireAuth().then(async (user) => {
+    if (!user) return
     try {
-      setLoadError(null)
       await withTimeout((async () => {
-      const supabase = createClient()
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) return
+        const supabase = createClient()
+        setLoadError(null)
 
-      const { data: groupId } = await supabase.rpc('ensure_user_group')
-
-      if (groupId) {
-        const { data } = await supabase
-          .from('budgets')
-          .select('*')
-          .eq('group_id', groupId)
-          .order('start_date', { ascending: false })
-        setBudgets(data || [])
-      }
+        const { data: groupId, error: groupError } = await supabase.rpc('ensure_user_group')
+        if (groupError || !groupId) throw new Error('No se pudo cargar el presupuesto')
+        const { data } = await fetchAllRows((from, to) => supabase.from('budgets').select('*').eq('group_id', groupId).order('start_date', { ascending: false }).order('id').range(from, to))
+        setBudgets(data)
       })())
     } catch (e) {
       setLoadError(e instanceof TimeoutError
@@ -70,22 +67,22 @@ export default function BudgetsPage() {
     } finally {
       setLoading(false)
     }
-  }
+  }), [])
+
+  const [state, formAction, isPending] = useActionState(async (previous: unknown, form: FormData) => {
+    const result = await createBudget(previous, form)
+    if (result.success) await loadBudgets()
+    return result
+  }, null)
 
   useEffect(() => {
     loadBudgets()
-  }, [])
-
-  useEffect(() => {
-    if (state?.success) {
-      loadBudgets()
-    }
-  }, [state])
+  }, [loadBudgets])
 
   const activeBudgets = budgets.filter(b => !b.archived)
   const archivedBudgets = budgets.filter(b => b.archived)
 
-  async function handleArchive(budget: any) {
+  async function handleArchive(budget: Row<'budgets'>) {
     const ok = await confirm({
       title: 'Archivar presupuesto',
       description: `¿Archivar "${budget.name}"? No aparecerá en el dashboard ni en los selectores, pero podrás restaurarlo después.`,
@@ -102,7 +99,7 @@ export default function BudgetsPage() {
     setActionLoading(null)
   }
 
-  async function handleUnarchive(budget: any) {
+  async function handleUnarchive(budget: Row<'budgets'>) {
     setActionLoading(budget.id)
     const prev = budgets
     setBudgets(p => p.map(b => b.id === budget.id ? { ...b, archived: false } : b))
@@ -112,7 +109,7 @@ export default function BudgetsPage() {
     setActionLoading(null)
   }
 
-  async function handleDelete(budget: any) {
+  async function handleDelete(budget: Row<'budgets'>) {
     const ok = await confirm({
       title: 'Eliminar presupuesto',
       description: `¿Eliminar "${budget.name}" permanentemente? Se borrarán todos los sobres asignados. Las transacciones asociadas quedarán sin presupuesto.`,
@@ -174,7 +171,7 @@ export default function BudgetsPage() {
     setCloneLoading(false)
   }
 
-  function BudgetItem({ budget, archived = false }: { budget: any; archived?: boolean }) {
+  function BudgetItem({ budget, archived = false }: { budget: Row<'budgets'>; archived?: boolean }) {
     const isLoading = actionLoading === budget.id
     return (
       <li className={`group animate-fade-in ${archived ? 'opacity-60' : ''}`}>

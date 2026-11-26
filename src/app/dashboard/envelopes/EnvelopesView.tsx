@@ -1,8 +1,12 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
+import type { Row } from '@/types/database'
+import { fetchBudgetTotals } from '@/utils/budget-totals'
+import { fetchAllRows } from '@/utils/fetch-all-rows'
+import { requireAuth } from '@/utils/auth-guard'
 import { createClient } from '@/utils/supabase/client'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -39,7 +43,6 @@ type Envelope = {
 }
 
 type Transaction = {
-  id: string
   category_id: string
   amount: number
   type: string
@@ -52,8 +55,8 @@ export function EnvelopesView() {
   const requestedBudgetId = searchParams.get('budget')
 
   const [loading, setLoading] = useState(true)
-  const [budget, setBudget] = useState<any>(null)
-  const [budgets, setBudgets] = useState<any[]>([])
+  const [budget, setBudget] = useState<Row<'budgets'> | null>(null)
+  const [budgets, setBudgets] = useState<Row<'budgets'>[]>([])
   const [notFound, setNotFound] = useState(false)
   const [periodOpen, setPeriodOpen] = useState(false)
   const [categories, setCategories] = useState<Category[]>([])
@@ -70,87 +73,76 @@ export function EnvelopesView() {
   const confirm = useConfirm()
   const { toast } = useToast()
 
-  async function loadData() {
+  const loadData = useCallback(() => requireAuth().then(async (user) => {
+    if (!user) return
+
     try {
-      setLoadError(null)
       await withTimeout((async () => {
-      const supabase = createClient()
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) return
+          const supabase = createClient()
+          setLoadError(null)
 
-      const { data: groupId } = await supabase.rpc('ensure_user_group')
-      if (!groupId) { setLoading(false); return }
+          const { data: groupId } = await supabase.rpc('ensure_user_group')
+          if (!groupId) { setLoading(false); return }
 
-    const { data: groupData } = await supabase
-      .from('family_groups')
-      .select('currency, decimals')
-      .eq('id', groupId)
-      .single()
+        const { data: groupData } = await supabase
+          .from('family_groups')
+          .select('currency, decimals')
+          .eq('id', groupId)
+          .single()
 
-    if (groupData) {
-      setCurrency(groupData.currency || 'USD')
-      setDecimals(groupData.decimals ?? 2)
-    }
+        if (groupData) {
+          setCurrency(groupData.currency || 'USD')
+          setDecimals(groupData.decimals ?? 2)
+        }
 
-    // Se traen también los archivados: la lista de períodos enlaza a los
-    // archivados y esa URL tiene que seguir abriendo sus sobres.
-    const { data: allBudgets } = await supabase
-      .from('budgets')
-      .select('*')
-      .eq('group_id', groupId)
-      .order('start_date', { ascending: false })
+        // Se traen también los archivados: la lista de períodos enlaza a los
+        // archivados y esa URL tiene que seguir abriendo sus sobres.
+        const { data: allBudgets } = await supabase
+          .from('budgets')
+          .select('*')
+          .eq('group_id', groupId)
+          .order('start_date', { ascending: false })
 
-    const periods = allBudgets || []
-    const active = periods.filter((b: any) => !b.archived)
+        const periods = allBudgets || []
+        const active = periods.filter((b) => !b.archived)
 
-    // Sin período en la URL: el vigente, y si no hay, el activo más reciente
-    const today = todayLocal()
-    const budgetData = requestedBudgetId
-      ? periods.find((b: any) => b.id === requestedBudgetId) || null
-      : active.find((b: any) => b.start_date <= today && b.end_date >= today) || active[0] || null
+        // Sin período en la URL: el vigente, y si no hay, el activo más reciente
+        const today = todayLocal()
+        const budgetData = requestedBudgetId
+          ? periods.find((b) => b.id === requestedBudgetId) || null
+          : active.find((b) => b.start_date <= today && b.end_date >= today) || active[0] || null
 
-    // El selector ofrece los activos, más el actual si es archivado, para que
-    // se vea dónde estás parado
-    setBudgets(
-      budgetData?.archived ? [budgetData, ...active] : active
-    )
-    setBudget(budgetData)
-    setNotFound(!!requestedBudgetId && !budgetData)
+        // El selector ofrece los activos, más el actual si es archivado, para que
+        // se vea dónde estás parado
+        setBudgets(
+          budgetData?.archived ? [budgetData, ...active] : active
+        )
+        setBudget(budgetData)
+        setNotFound(!!requestedBudgetId && !budgetData)
 
-    if (!budgetData) {
-      setLoading(false)
-      return
-    }
+        if (!budgetData) {
+          setLoading(false)
+          return
+        }
 
-    const budgetId = budgetData.id
+        const budgetId = budgetData.id
 
-    const { data: cats } = await supabase
-      .from('categories')
-      .select('*')
-      .eq('group_id', groupId)
-      .eq('type', 'expense')
-      .order('name')
+        const { data: cats } = await fetchAllRows((from, to) => supabase.from('categories').select('*').eq('group_id', groupId).eq('type', 'expense').order('id').range(from, to))
 
-    setCategories(cats || [])
+        setCategories((cats || []).map(c => ({ ...c, color: c.color || '#888888' })))
 
-    const { data: envs } = await supabase
-      .from('budget_envelopes')
-      .select('*')
-      .eq('budget_id', budgetId)
+        const { data: envs } = await fetchAllRows((from, to) => supabase.from('budget_envelopes').select('*').eq('group_id', groupId).eq('budget_id', budgetId).order('id').range(from, to))
 
-    setEnvelopes(envs || [])
+        setEnvelopes(envs || [])
 
-    const { data: txs } = await supabase
-      .from('transactions')
-      .select('id, category_id, amount, type')
-      .eq('budget_id', budgetId)
+        const { data: txs } = await fetchBudgetTotals(groupId, budgetId)
 
-    setTransactions(txs || [])
+        setTransactions(txs || [])
 
-    const income = (txs || [])
-      .filter(t => t.type === 'income')
-      .reduce((sum, t) => sum + (parseAmount(t.amount)), 0)
-    setTotalIncome(income)
+        const income = (txs || [])
+          .filter(t => t.type === 'income')
+          .reduce((sum, t) => sum + (parseAmount(t.amount)), 0)
+        setTotalIncome(income)
       })())
     } catch (e) {
       setLoadError(e instanceof TimeoutError
@@ -159,9 +151,10 @@ export function EnvelopesView() {
     } finally {
       setLoading(false)
     }
-  }
 
-  useEffect(() => { loadData() }, [requestedBudgetId])
+  }), [requestedBudgetId])
+
+  useEffect(() => { loadData() }, [loadData])
 
   async function handleSaveEnvelope(categoryId: string) {
     const amount = editingAmounts[categoryId]

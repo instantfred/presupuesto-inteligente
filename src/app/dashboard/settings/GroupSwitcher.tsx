@@ -21,11 +21,11 @@ export function GroupSwitcher({ groups }: { groups: MyGroup[] }) {
   const [switchState, switchAction, switchPending] = useActionState(setActiveGroup, null)
   const [renameState, renameAction, renamePending] = useActionState(renameGroup, null)
 
-  // Al cambiar de presupuesto se recarga entero a propósito. El grupo y el rol
-  // se resuelven una sola vez por carga de la app y quedan cacheados en un
-  // módulo (use-my-role.ts); un router.refresh() dejaría media pantalla con
-  // los datos del presupuesto anterior.
+  // Descartar el documento completo evita conservar formularios y datos
+  // financieros del grupo anterior al cambiar de presupuesto.
   useEffect(() => {
+    // El cambio de identidad del grupo requiere descartar cachés y estado del documento.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     if (switchState?.success) window.location.assign('/dashboard')
   }, [switchState])
 

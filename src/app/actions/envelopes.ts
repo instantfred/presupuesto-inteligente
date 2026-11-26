@@ -1,9 +1,14 @@
 'use server'
 
+import type { ActionResult } from '@/utils/action-result'
+
 import { revalidatePath } from 'next/cache'
 import { requireEditor } from '@/utils/group-context'
+import { money, uuid, text, InputError } from '@/utils/validation'
+import { requireGroupResource } from '@/utils/group-resources'
+import { actionError } from '@/utils/action-errors'
 
-export async function upsertEnvelope(prevState: any, formData: FormData) {
+export async function upsertEnvelope(_prevState: unknown, formData: FormData): Promise<ActionResult> {
   const budgetId = formData.get('budgetId') as string
   const categoryId = formData.get('categoryId') as string
   const assignedAmount = formData.get('assignedAmount') as string
@@ -13,13 +18,17 @@ export async function upsertEnvelope(prevState: any, formData: FormData) {
     return { error: 'Todos los campos son requeridos.' }
   }
 
-  const amount = parseFloat(assignedAmount)
-  if (isNaN(amount) || amount < 0) {
-    return { error: 'El monto debe ser un número positivo.' }
-  }
-
   try {
-    const { groupId, supabase } = await requireEditor()
+    const amount = money(assignedAmount, true)
+    uuid(budgetId, 'Presupuesto')
+    uuid(categoryId, 'Categoría')
+    const safeNotes = text(notes, 'Notas', 2000, true)
+    const context = await requireEditor()
+    const { groupId, supabase } = context
+    await Promise.all([
+      requireGroupResource(context, 'budgets', budgetId),
+      requireGroupResource(context, 'categories', categoryId),
+    ])
 
     const { error } = await supabase
       .from('budget_envelopes')
@@ -29,25 +38,28 @@ export async function upsertEnvelope(prevState: any, formData: FormData) {
           budget_id: budgetId,
           category_id: categoryId,
           assigned_amount: amount,
-          notes: notes || null,
+          notes: safeNotes || null,
         },
         { onConflict: 'budget_id,category_id' }
       )
 
     if (error) {
-      return { error: `Error de base de datos: ${error.message}` }
+      return actionError(error)
     }
 
     revalidatePath(`/dashboard/budgets/${budgetId}`)
     revalidatePath('/dashboard')
     return { success: true }
-  } catch (error: any) {
-    return { error: error.message }
+  } catch (error) {
+    return actionError(error)
   }
 }
 
-export async function setEnvelopeClosed(envelopeId: string, budgetId: string, closed: boolean) {
+export async function setEnvelopeClosed(envelopeId: string, budgetId: string, closed: boolean): Promise<ActionResult> {
   try {
+    uuid(envelopeId)
+    uuid(budgetId)
+    if (typeof closed !== 'boolean') throw new InputError('Estado inválido.')
     const { groupId, supabase } = await requireEditor()
 
     const { error } = await supabase
@@ -61,13 +73,14 @@ export async function setEnvelopeClosed(envelopeId: string, budgetId: string, cl
     revalidatePath(`/dashboard/budgets/${budgetId}`)
     revalidatePath('/dashboard')
     return { success: true }
-  } catch (error: any) {
-    return { error: error.message || 'No se pudo actualizar el sobre.' }
+  } catch (error) {
+    return actionError(error)
   }
 }
 
-export async function closeAllEnvelopes(budgetId: string) {
+export async function closeAllEnvelopes(budgetId: string): Promise<ActionResult> {
   try {
+    uuid(budgetId)
     const { groupId, supabase } = await requireEditor()
 
     const { error } = await supabase
@@ -83,13 +96,15 @@ export async function closeAllEnvelopes(budgetId: string) {
     revalidatePath(`/dashboard/budgets/${budgetId}/report`)
     revalidatePath('/dashboard')
     return { success: true }
-  } catch (error: any) {
-    return { error: error.message || 'No se pudieron cerrar los sobres.' }
+  } catch (error) {
+    return actionError(error)
   }
 }
 
-export async function deleteEnvelope(envelopeId: string, budgetId: string) {
+export async function deleteEnvelope(envelopeId: string, budgetId: string): Promise<ActionResult> {
   try {
+    uuid(envelopeId)
+    uuid(budgetId)
     const { groupId, supabase } = await requireEditor()
 
     const { error } = await supabase
@@ -103,7 +118,7 @@ export async function deleteEnvelope(envelopeId: string, budgetId: string) {
     revalidatePath(`/dashboard/budgets/${budgetId}`)
     revalidatePath('/dashboard')
     return { success: true }
-  } catch (error: any) {
-    return { error: error.message || 'No se pudo eliminar el sobre.' }
+  } catch (error) {
+    return actionError(error)
   }
 }

@@ -6,29 +6,18 @@ import { canEdit, isGroupAdmin, type Role } from '@/utils/roles'
 
 type Membership = { groupId: string | null; role: Role | null; groupName: string | null }
 
-// El rol no cambia durante la navegación, así que se resuelve una vez por carga
-// de la app y se comparte entre todas las pantallas.
-let cached: Promise<Membership> | null = null
-
-function fetchMembership(): Promise<Membership> {
-  if (!cached) {
-    cached = (async () => {
-      const supabase = createClient()
-      const { data } = await supabase.rpc('ensure_user_membership')
-      const membership = Array.isArray(data) ? data[0] : data
-      return {
-        groupId: membership?.group_id ?? null,
-        role: (membership?.role ?? null) as Role | null,
-        groupName: membership?.group_name ?? null,
-      }
-    })().catch(() => {
-      cached = null
-      // Sin respuesta asumimos lectura: es mejor esconder un botón de más que
-      // mostrar uno que va a fallar contra RLS.
-      return { groupId: null, role: null, groupName: null }
-    })
+// Resolver al montar cada consumidor evita reutilizar el rol de una cuenta
+// anterior después de cerrar sesión e iniciar con otra en el mismo documento.
+async function fetchMembership(): Promise<Membership> {
+  const supabase = createClient()
+  const { data, error } = await supabase.rpc('ensure_user_membership')
+  if (error) throw error
+  const membership = Array.isArray(data) ? data[0] : data
+  return {
+    groupId: membership?.group_id ?? null,
+    role: (membership?.role ?? null) as Role | null,
+    groupName: membership?.group_name ?? null,
   }
-  return cached
 }
 
 /**
@@ -42,6 +31,8 @@ export function useMyRole() {
     let active = true
     fetchMembership().then(result => {
       if (active) setMembership(result)
+    }).catch(() => {
+      if (active) setMembership({ groupId: null, role: null, groupName: null })
     })
     return () => { active = false }
   }, [])

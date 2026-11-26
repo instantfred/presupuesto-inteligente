@@ -10,6 +10,7 @@ import { AuthShell } from '@/components/auth-shell'
 
 export default function RegisterPage() {
   const [error, setError] = useState<string | null>(null)
+  const [success, setSuccess] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
 
   async function handleSubmit(formData: FormData) {
@@ -26,6 +27,7 @@ export default function RegisterPage() {
     }
 
     const result = await signup(formData)
+    if (result?.success) { setSuccess(result.success); setLoading(false) }
     if (result?.error) {
       setError(result.error)
       setLoading(false)
@@ -45,6 +47,7 @@ export default function RegisterPage() {
         </p>
       }
     >
+      {success && <p role="status" className="p-3 rounded-lg surface-positive">{success}</p>}
       <form action={handleSubmit} className="space-y-4">
         <div className="space-y-2">
           <Label htmlFor="name">Nombre</Label>
@@ -56,11 +59,11 @@ export default function RegisterPage() {
         </div>
         <div className="space-y-2">
           <Label htmlFor="password">Contraseña</Label>
-          <Input id="password" name="password" type="password" placeholder="Mínimo 6 caracteres" required minLength={6} className="h-10" />
+          <Input id="password" name="password" type="password" placeholder="Mínimo 12 caracteres" required minLength={12} className="h-10" />
         </div>
         <div className="space-y-2">
           <Label htmlFor="confirmPassword">Confirmar contraseña</Label>
-          <Input id="confirmPassword" name="confirmPassword" type="password" placeholder="Repite tu contraseña" required minLength={6} className="h-10" />
+          <Input id="confirmPassword" name="confirmPassword" type="password" placeholder="Repite tu contraseña" required minLength={12} className="h-10" />
         </div>
 
         {error && (

@@ -1,5 +1,7 @@
 'use client'
 
+import type { Row } from '@/types/database'
+
 import { useActionState, useEffect, useState } from 'react'
 import { createClient } from '@/utils/supabase/client'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -19,10 +21,10 @@ export default function EditTransactionPage() {
   const transactionId = params.id as string
 
   const [state, formAction, isPending] = useActionState(updateTransaction, null)
-  const [budgets, setBudgets] = useState<any[]>([])
-  const [categories, setCategories] = useState<any[]>([])
+  const [budgets, setBudgets] = useState<Row<'budgets'>[]>([])
+  const [categories, setCategories] = useState<Row<'categories'>[]>([])
   const [loading, setLoading] = useState(true)
-  const [transaction, setTransaction] = useState<any>(null)
+  const [transaction, setTransaction] = useState<Row<'transactions'> | null>(null)
 
   const [clientError, setClientError] = useState<string | null>(null)
   const { canEdit, loading: roleLoading } = useMyRole()
@@ -48,12 +50,12 @@ export default function EditTransactionPage() {
       const cats = categoriesRes.data || []
       setBudgets(budgetsRes.data || [])
       setCategories(cats)
-      
+
       const tx = txRes.data
       if (tx) {
         setTransaction(tx)
         setSelectedType(tx.type)
-        
+
         // Find if its category is a sub or main
         const cat = cats.find(c => c.id === tx.category_id)
         if (cat) {
@@ -68,7 +70,7 @@ export default function EditTransactionPage() {
       } else {
         router.push('/dashboard/transactions')
       }
-      
+
       setLoading(false)
     }
     loadData()
@@ -96,7 +98,7 @@ export default function EditTransactionPage() {
           <Button variant="outline" size="sm">Cancelar</Button>
         </Link>
       </div>
-      
+
       <Card>
         <CardHeader>
           <CardTitle>Modificar Ingreso / Gasto</CardTitle>
@@ -123,10 +125,10 @@ export default function EditTransactionPage() {
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="type">Tipo</Label>
-                <select 
-                  id="type" 
-                  name="type" 
-                  
+                <select
+                  id="type"
+                  name="type"
+
                   required
                   value={selectedType}
                   onChange={(e) => {
@@ -147,8 +149,8 @@ export default function EditTransactionPage() {
 
             <div className="space-y-2">
               <Label htmlFor="budgetId">Presupuesto</Label>
-              <select id="budgetId" name="budgetId" required defaultValue={transaction.budget_id}>
-                {budgets.map((b: any) => (
+              <select id="budgetId" name="budgetId" required defaultValue={transaction.budget_id || ''}>
+                {budgets.map((b) => (
                   <option key={b.id} value={b.id}>{b.name} ({b.start_date} → {b.end_date})</option>
                 ))}
               </select>
@@ -159,9 +161,9 @@ export default function EditTransactionPage() {
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="mainCategory">Categoría Principal</Label>
-                <select 
-                  id="mainCategory" 
-                  
+                <select
+                  id="mainCategory"
+
                   required
                   value={selectedMainCategory}
                   onChange={(e) => {
@@ -171,7 +173,7 @@ export default function EditTransactionPage() {
                   disabled={filteredMainCategories.length === 0}
                 >
                   <option value="">Selecciona...</option>
-                  {filteredMainCategories.map((c: any) => (
+                  {filteredMainCategories.map((c) => (
                     <option key={c.id} value={c.id}>{c.icon && `${c.icon} `}{c.name}</option>
                   ))}
                 </select>
@@ -186,7 +188,7 @@ export default function EditTransactionPage() {
                   disabled={filteredSubCategories.length === 0}
                 >
                   <option value="">Ninguna</option>
-                  {filteredSubCategories.map((c: any) => (
+                  {filteredSubCategories.map((c) => (
                     <option key={c.id} value={c.id}>{c.icon && `${c.icon} `}{c.name}</option>
                   ))}
                 </select>

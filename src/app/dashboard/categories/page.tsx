@@ -1,6 +1,10 @@
 'use client'
 
-import { useActionState, useEffect, useState } from 'react'
+import type { Row } from '@/types/database'
+
+import { useActionState, useEffect, useState, useCallback } from 'react'
+import { requireAuth } from '@/utils/auth-guard'
+import { fetchAllRows } from '@/utils/fetch-all-rows'
 import { createClient } from '@/utils/supabase/client'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -14,52 +18,42 @@ import { EmojiPicker } from '@/components/emoji-picker'
 import { CategoriesSkeleton } from '@/components/skeletons'
 
 export default function CategoriesPage() {
-  const [createState, createAction, isCreating] = useActionState(createCategory, null)
-  const [updateState, updateAction, isUpdating] = useActionState(updateCategory, null)
-  
-  const [categories, setCategories] = useState<any[]>([])
+
+
+  const [categories, setCategories] = useState<Row<'categories'>[]>([])
   const [loading, setLoading] = useState(true)
-  const [editingCategory, setEditingCategory] = useState<any>(null)
+  const [editingCategory, setEditingCategory] = useState<Row<'categories'> | null>(null)
   const { canEdit } = useMyRole()
   const [selectedIcon, setSelectedIcon] = useState('')
   const [deleteError, setDeleteError] = useState<string | null>(null)
-  const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [, setDeletingId] = useState<string | null>(null)
   const confirm = useConfirm()
 
-  async function loadCategories() {
-    const supabase = createClient()
-    const { data: { user } } = await supabase.auth.getUser()
+  const loadCategories = useCallback(() => requireAuth().then(async (user) => {
     if (!user) return
 
-    const { data: groupId } = await supabase.rpc('ensure_user_group')
+    const supabase = createClient()
 
-    if (groupId) {
-      const { data } = await supabase
-        .from('categories')
-        .select('*')
-        .eq('group_id', groupId)
-        .order('name')
-      setCategories(data || [])
-    }
-    setLoading(false)
-  }
+    const { data: groupId, error: groupError } = await supabase.rpc('ensure_user_group')
+    if (groupError || !groupId) throw new Error('No se pudo cargar el presupuesto')
+    const { data } = await fetchAllRows((from, to) => supabase.from('categories').select('*').eq('group_id', groupId).order('name').order('id').range(from, to))
+    setCategories(data)
+  }).catch(() => setDeleteError('No se pudieron cargar las categorías. Intenta recargar la página.')).finally(() => setLoading(false)), [])
+
+  const [createState, createAction, isCreating] = useActionState(async (previous: unknown, form: FormData) => {
+    const result = await createCategory(previous, form)
+    if (result.success) { setSelectedIcon(''); await loadCategories() }
+    return result
+  }, null)
+  const [updateState, updateAction, isUpdating] = useActionState(async (previous: unknown, form: FormData) => {
+    const result = await updateCategory(previous, form)
+    if (result.success) { setSelectedIcon(''); setEditingCategory(null); await loadCategories() }
+    return result
+  }, null)
 
   useEffect(() => {
     loadCategories()
-  }, [])
-
-  useEffect(() => {
-    if (createState?.success || updateState?.success) {
-      loadCategories()
-      if (createState?.success) {
-        setSelectedIcon('')
-      }
-      if (updateState?.success) {
-        setEditingCategory(null)
-      }
-      setSelectedIcon('')
-    }
-  }, [createState, updateState])
+  }, [loadCategories])
 
   const handleDelete = async (id: string, name: string) => {
     const ok = await confirm({
@@ -83,7 +77,7 @@ export default function CategoriesPage() {
   }
 
   const mainCategories = categories.filter(c => !c.parent_id)
-  
+
   const state = editingCategory ? updateState : createState
   const isPending = editingCategory ? isUpdating : isCreating
   const formAction = editingCategory ? updateAction : createAction
@@ -91,7 +85,7 @@ export default function CategoriesPage() {
   return (
     <div className="space-y-6">
       <h2 className="text-2xl font-bold tracking-tight">Categorías</h2>
-      
+
       <div className={`grid gap-6 ${canEdit ? 'md:grid-cols-2' : ''}`}>
         {canEdit && (
         <Card className={editingCategory ? "border-info shadow-md" : ""}>
@@ -113,7 +107,7 @@ export default function CategoriesPage() {
           <CardContent>
             <form key={editingCategory ? editingCategory.id : 'new-category'} action={formAction} className="space-y-4">
               {editingCategory && <input type="hidden" name="id" value={editingCategory.id} />}
-              
+
               <div className="space-y-2">
                 <Label htmlFor="name">Nombre</Label>
                 <Input id="name" name="name" required placeholder="Ej: Supermercado" defaultValue={editingCategory?.name || ''} />
@@ -187,13 +181,13 @@ export default function CategoriesPage() {
                   <li key={cat.id} className="animate-fade-in bg-secondary rounded-lg border overflow-hidden">
                     <div className="flex items-center justify-between p-3 group">
                       <div className="flex items-center space-x-3">
-                        <div className="w-4 h-4 rounded-full flex-shrink-0" style={{ backgroundColor: cat.color }}></div>
+                        <div className="w-4 h-4 rounded-full flex-shrink-0" style={{ backgroundColor: cat.color || '#888888' }}></div>
                         <span className="font-medium">{cat.icon && <span className="mr-2">{cat.icon}</span>}{cat.name}</span>
                         <span className="text-xs font-semibold uppercase surface-neutral px-2 py-1 rounded">
                           {cat.type === 'income' ? 'Ingreso' : cat.type === 'expense' ? 'Gasto' : 'Transferencia'}
                         </span>
                       </div>
-                      
+
                       {canEdit && (
                       <div className="flex items-center space-x-2 opacity-0 group-hover:opacity-100 transition-opacity">
                         <Button variant="ghost" size="icon" className="h-8 w-8 text-info-foreground hover:text-info-foreground hover:bg-info-soft" onClick={() => { setEditingCategory(cat); setSelectedIcon(cat.icon || '') }}>

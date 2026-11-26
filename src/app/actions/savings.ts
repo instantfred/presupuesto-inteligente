@@ -1,31 +1,22 @@
 'use server'
 
+import type { ActionResult } from '@/utils/action-result'
+
 import { toDateString } from '@/utils/date'
 import { revalidatePath } from 'next/cache'
 import { requireEditor } from '@/utils/group-context'
+import { money, date as validDate, uuid, text, oneOf, InputError } from '@/utils/validation'
+import { requireGroupResource } from '@/utils/group-resources'
+import { actionError } from '@/utils/action-errors'
 
-export async function createSavingsGoal(prevState: any, formData: FormData) {
-  const name = formData.get('name') as string
-  const targetAmount = parseFloat(formData.get('targetAmount') as string)
-  const mode = parseInt(formData.get('mode') as string)
-  const frequency = formData.get('frequency') as string
-
-  if (!name || !targetAmount || !mode || !frequency) {
-    return { error: 'Faltan campos requeridos.' }
-  }
-
-  let deadline = null
-  let periodicCapacity = null
-
-  if (mode === 1) {
-    deadline = formData.get('deadline') as string
-    if (!deadline) return { error: 'La fecha límite es requerida para el Modo 1.' }
-  } else if (mode === 2) {
-    periodicCapacity = parseFloat(formData.get('periodicCapacity') as string)
-    if (!periodicCapacity) return { error: 'La capacidad de ahorro es requerida para el Modo 2.' }
-  }
-
+export async function createSavingsGoal(_prevState: unknown, formData: FormData): Promise<{ error?: string; success?: string }> {
   try {
+    const name = text(formData.get('name'), 'Nombre')
+    const targetAmount = money(formData.get('targetAmount'))
+    const mode = Number(oneOf(formData.get('mode'), ['1', '2'], 'Modo'))
+    const frequency = oneOf(formData.get('frequency'), ['monthly', 'bi-weekly'], 'Frecuencia')
+    const deadline = mode === 1 ? validDate(formData.get('deadline')) : null
+    const periodicCapacity = mode === 2 ? money(formData.get('periodicCapacity')) : null
     const { groupId, supabase } = await requireEditor()
 
     const { error } = await supabase.from('savings_goals').insert([
@@ -41,126 +32,125 @@ export async function createSavingsGoal(prevState: any, formData: FormData) {
     ])
 
     if (error) {
-      return { error: `Error de base de datos: ${error.message}` }
+      return actionError(error)
     }
 
     revalidatePath('/dashboard/savings')
     return { success: 'Meta guardada exitosamente.' }
-  } catch (error: any) {
-    return { error: error.message }
+  } catch (error) {
+    return actionError(error)
   }
 }
 
-export async function updateSavingsGoal(prevState: any, formData: FormData) {
-  const id = formData.get('id') as string
-  const name = formData.get('name') as string
-  const targetAmount = parseFloat(formData.get('targetAmount') as string)
-  const frequency = formData.get('frequency') as string
-
-  if (!id || !name || !targetAmount || !frequency) {
-    return { error: 'Faltan campos requeridos.' }
-  }
-
+export async function updateSavingsGoal(_prevState: unknown, formData: FormData): Promise<ActionResult> {
   try {
+    const id = uuid(formData.get('id'))
+    const name = text(formData.get('name'), 'Nombre')
+    const targetAmount = money(formData.get('targetAmount'))
+    const frequency = oneOf(formData.get('frequency'), ['monthly', 'bi-weekly'], 'Frecuencia')
+    const updates: { name: string; target_amount: number; frequency: string; deadline?: string; periodic_capacity?: number } = {
+      name, target_amount: targetAmount, frequency,
+    }
+    const deadline = formData.get('deadline')
+    const periodicCapacity = formData.get('periodicCapacity')
+    if (deadline) updates.deadline = validDate(deadline)
+    if (periodicCapacity) updates.periodic_capacity = money(periodicCapacity)
     const { groupId, supabase } = await requireEditor()
 
-    const updates: Record<string, any> = {
-      name,
-      target_amount: targetAmount,
-      frequency,
-    }
-
-    const deadline = formData.get('deadline') as string
-    const periodicCapacity = formData.get('periodicCapacity') as string
-    if (deadline) updates.deadline = deadline
-    if (periodicCapacity) updates.periodic_capacity = parseFloat(periodicCapacity)
-
-    const { error } = await supabase
+    const { data: affected, error } = await supabase
       .from('savings_goals')
       .update(updates)
       .eq('id', id)
-      .eq('group_id', groupId)
+      .eq('group_id', groupId).select('id').maybeSingle()
+
+    if (!error && !affected) throw new InputError('El registro ya no está disponible.')
 
     if (error) {
-      return { error: `Error de base de datos: ${error.message}` }
+      return actionError(error)
     }
 
     revalidatePath('/dashboard/savings')
     return { success: 'Meta actualizada exitosamente.' }
-  } catch (error: any) {
-    return { error: error.message }
+  } catch (error) {
+    return actionError(error)
   }
 }
 
-export async function deleteSavingsGoal(id: string) {
+export async function deleteSavingsGoal(id: string): Promise<ActionResult> {
   try {
+    uuid(id)
     const { groupId, supabase } = await requireEditor()
 
-    const { error } = await supabase
+    const { data: affected, error } = await supabase
       .from('savings_goals')
       .delete()
       .eq('id', id)
-      .eq('group_id', groupId)
+      .eq('group_id', groupId).select('id').maybeSingle()
+
+    if (!error && !affected) throw new InputError('El registro ya no está disponible.')
 
     if (error) throw error
 
     revalidatePath('/dashboard/savings')
     return { success: true }
-  } catch (error: any) {
-    return { error: error.message || 'No se pudo eliminar la meta.' }
+  } catch (error) {
+    return actionError(error)
   }
 }
 
-export async function completeSavingsGoal(id: string) {
+export async function completeSavingsGoal(id: string): Promise<ActionResult> {
   try {
+    uuid(id)
     const { groupId, supabase } = await requireEditor()
 
-    const { error } = await supabase
+    const { data: affected, error } = await supabase
       .from('savings_goals')
       .update({ status: 'completed' })
       .eq('id', id)
-      .eq('group_id', groupId)
+      .eq('group_id', groupId).select('id').maybeSingle()
+
+    if (!error && !affected) throw new InputError('El registro ya no está disponible.')
 
     if (error) throw error
 
     revalidatePath('/dashboard/savings')
     return { success: true }
-  } catch (error: any) {
-    return { error: error.message || 'No se pudo completar la meta.' }
+  } catch (error) {
+    return actionError(error)
   }
 }
 
-export async function archiveSavingsGoal(id: string) {
+export async function archiveSavingsGoal(id: string): Promise<ActionResult> {
   try {
+    uuid(id)
     const { groupId, supabase } = await requireEditor()
 
-    const { error } = await supabase
+    const { data: affected, error } = await supabase
       .from('savings_goals')
       .update({ status: 'archived' })
       .eq('id', id)
-      .eq('group_id', groupId)
+      .eq('group_id', groupId).select('id').maybeSingle()
+
+    if (!error && !affected) throw new InputError('El registro ya no está disponible.')
 
     if (error) throw error
 
     revalidatePath('/dashboard/savings')
     return { success: true }
-  } catch (error: any) {
-    return { error: error.message || 'No se pudo archivar la meta.' }
+  } catch (error) {
+    return actionError(error)
   }
 }
 
-export async function addContribution(prevState: any, formData: FormData) {
-  const goalId = formData.get('goalId') as string
-  const amount = parseFloat(formData.get('amount') as string)
-  const date = formData.get('date') as string
-  const note = formData.get('note') as string
-
-  if (!goalId || !amount || amount <= 0) {
-    return { error: 'El monto debe ser mayor a 0.' }
-  }
-
+export async function addContribution(_prevState: unknown, formData: FormData): Promise<ActionResult> {
   try {
-    const { groupId, supabase } = await requireEditor()
+    const goalId = uuid(formData.get('goalId'), 'Meta')
+    const amount = money(formData.get('amount'))
+    const date = validDate(formData.get('date') || toDateString(new Date()))
+    const note = text(formData.get('note'), 'Nota', 2000, true)
+    const context = await requireEditor()
+    const { groupId, supabase } = context
+    await requireGroupResource(context, 'savings_goals', goalId)
 
     const { error } = await supabase.from('savings_contributions').insert([
       {
@@ -175,31 +165,34 @@ export async function addContribution(prevState: any, formData: FormData) {
     ])
 
     if (error) {
-      return { error: `Error de base de datos: ${error.message}` }
+      return actionError(error)
     }
 
     revalidatePath('/dashboard/savings')
     return { success: true }
-  } catch (error: any) {
-    return { error: error.message }
+  } catch (error) {
+    return actionError(error)
   }
 }
 
-export async function deleteContribution(id: string) {
+export async function deleteContribution(id: string): Promise<ActionResult> {
   try {
+    uuid(id)
     const { groupId, supabase } = await requireEditor()
 
-    const { error } = await supabase
+    const { data: affected, error } = await supabase
       .from('savings_contributions')
       .delete()
       .eq('id', id)
-      .eq('group_id', groupId)
+      .eq('group_id', groupId).select('id').maybeSingle()
+
+    if (!error && !affected) throw new InputError('El registro ya no está disponible.')
 
     if (error) throw error
 
     revalidatePath('/dashboard/savings')
     return { success: true }
-  } catch (error: any) {
-    return { error: error.message || 'No se pudo eliminar el aporte.' }
+  } catch (error) {
+    return actionError(error)
   }
 }

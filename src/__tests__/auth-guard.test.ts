@@ -2,11 +2,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { withAuthGuard } from '@/utils/auth-guard'
 
 describe('withAuthGuard', () => {
-  let originalLocation: Location
 
   beforeEach(() => {
     // Mock window.location
-    originalLocation = window.location
     Object.defineProperty(window, 'location', {
       value: { href: '' },
       writable: true,

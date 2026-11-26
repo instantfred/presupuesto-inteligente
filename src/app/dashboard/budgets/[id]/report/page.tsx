@@ -1,8 +1,13 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import type { Row } from '@/types/database'
+
+import { useEffect, useState, useCallback } from 'react'
 import { useParams } from 'next/navigation'
 import Link from 'next/link'
+import { fetchBudgetTotals } from '@/utils/budget-totals'
+import { fetchAllRows } from '@/utils/fetch-all-rows'
+import { requireAuth } from '@/utils/auth-guard'
 import { createClient } from '@/utils/supabase/client'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -35,7 +40,6 @@ type Envelope = {
 }
 
 type Transaction = {
-  id: string
   category_id: string
   amount: number
   type: string
@@ -63,100 +67,90 @@ function DeltaBadge({ current, previous, higherIsBetter, format }: {
 export default function BudgetReportPage() {
   const { id: budgetId } = useParams<{ id: string }>()
   const [loading, setLoading] = useState(true)
-  const [budget, setBudget] = useState<any>(null)
+  const [budget, setBudget] = useState<Row<'budgets'> | null>(null)
   const [categories, setCategories] = useState<Category[]>([])
   const [envelopes, setEnvelopes] = useState<Envelope[]>([])
   const [transactions, setTransactions] = useState<Transaction[]>([])
   const [currency, setCurrency] = useState('USD')
   const [decimals, setDecimals] = useState(2)
   const [totalIncome, setTotalIncome] = useState(0)
-  const [prevPeriod, setPrevPeriod] = useState<{ budget: any; transactions: Transaction[]; envelopes: Envelope[] } | null>(null)
+  const [prevPeriod, setPrevPeriod] = useState<{ budget: Pick<Row<'budgets'>, 'id' | 'name' | 'start_date' | 'end_date'>; transactions: Transaction[]; envelopes: Envelope[] } | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [closing, setClosing] = useState(false)
   const confirm = useConfirm()
   const { toast } = useToast()
   const { canEdit } = useMyRole()
 
-  async function loadData() {
+  const loadData = useCallback(() => requireAuth().then(async (user) => {
+    if (!user) return
+
     try {
-      setLoadError(null)
       await withTimeout((async () => {
-      const supabase = createClient()
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) return
+        const supabase = createClient()
+        setLoadError(null)
 
-      const { data: groupId } = await supabase.rpc('ensure_user_group')
-      if (!groupId) { setLoading(false); return }
+        const { data: groupId } = await supabase.rpc('ensure_user_group')
+        if (!groupId) { setLoading(false); return }
 
-      const { data: groupData } = await supabase
-        .from('family_groups')
-        .select('currency, decimals')
-        .eq('id', groupId)
-        .single()
+        const { data: groupData } = await supabase
+          .from('family_groups')
+          .select('currency, decimals')
+          .eq('id', groupId)
+          .single()
 
-      if (groupData) {
-        setCurrency(groupData.currency || 'USD')
-        setDecimals(groupData.decimals ?? 2)
-      }
-
-      const { data: budgetData } = await supabase
-        .from('budgets')
-        .select('*')
-        .eq('id', budgetId)
-        .eq('group_id', groupId)
-        .single()
-
-      setBudget(budgetData)
-
-      const { data: cats } = await supabase
-        .from('categories')
-        .select('*')
-        .eq('group_id', groupId)
-        .eq('type', 'expense')
-        .order('name')
-
-      setCategories(cats || [])
-
-      const { data: envs } = await supabase
-        .from('budget_envelopes')
-        .select('*')
-        .eq('budget_id', budgetId)
-
-      setEnvelopes(envs || [])
-
-      const { data: txs } = await supabase
-        .from('transactions')
-        .select('id, category_id, amount, type')
-        .eq('budget_id', budgetId)
-
-      setTransactions(txs || [])
-
-      const income = (txs || [])
-        .filter(t => t.type === 'income')
-        .reduce((sum, t) => sum + (parseAmount(t.amount)), 0)
-      setTotalIncome(income)
-
-      // Período anterior (el presupuesto cuyo inicio precede al actual)
-      if (budgetData) {
-        const { data: prevBudget } = await supabase
-          .from('budgets')
-          .select('id, name, start_date, end_date')
-          .eq('group_id', groupId)
-          .lt('start_date', budgetData.start_date)
-          .order('start_date', { ascending: false })
-          .limit(1)
-          .maybeSingle()
-
-        if (prevBudget) {
-          const [prevTxs, prevEnvs] = await Promise.all([
-            supabase.from('transactions').select('id, category_id, amount, type').eq('budget_id', prevBudget.id),
-            supabase.from('budget_envelopes').select('*').eq('budget_id', prevBudget.id),
-          ])
-          setPrevPeriod({ budget: prevBudget, transactions: prevTxs.data || [], envelopes: prevEnvs.data || [] })
-        } else {
-          setPrevPeriod(null)
+        if (groupData) {
+          setCurrency(groupData.currency || 'USD')
+          setDecimals(groupData.decimals ?? 2)
         }
-      }
+
+        const { data: budgetData, error: budgetError } = await supabase
+          .from('budgets')
+          .select('*')
+          .eq('id', budgetId)
+          .eq('group_id', groupId)
+          .single()
+
+        if (budgetError) throw budgetError
+        setBudget(budgetData)
+
+        const { data: cats } = await fetchAllRows((from, to) => supabase.from('categories').select('*').eq('group_id', groupId).eq('type', 'expense').order('id').range(from, to))
+
+        setCategories((cats || []).map(c => ({ ...c, color: c.color || '#888888' })))
+
+        const { data: envs } = await fetchAllRows((from, to) => supabase.from('budget_envelopes').select('*').eq('group_id', groupId).eq('budget_id', budgetId).order('id').range(from, to))
+
+        setEnvelopes(envs || [])
+
+        const { data: txs } = await fetchBudgetTotals(groupId, budgetId)
+
+        setTransactions(txs || [])
+
+        const income = (txs || [])
+          .filter(t => t.type === 'income')
+          .reduce((sum, t) => sum + (parseAmount(t.amount)), 0)
+        setTotalIncome(income)
+
+        // Período anterior (el presupuesto cuyo inicio precede al actual)
+        if (budgetData) {
+          const { data: prevBudget } = await supabase
+            .from('budgets')
+            .select('id, name, start_date, end_date')
+            .eq('group_id', groupId)
+            .lt('start_date', budgetData.start_date)
+            .order('start_date', { ascending: false })
+            .limit(1)
+            .maybeSingle()
+
+          if (prevBudget) {
+            const [prevTxs, prevEnvs] = await Promise.all([
+              fetchBudgetTotals(groupId, prevBudget.id),
+              fetchAllRows((from, to) => supabase.from('budget_envelopes').select('*').eq('group_id', groupId).eq('budget_id', prevBudget.id).order('id').range(from, to)),
+            ])
+            setPrevPeriod({ budget: prevBudget, transactions: prevTxs.data || [], envelopes: prevEnvs.data || [] })
+          } else {
+            setPrevPeriod(null)
+          }
+        }
       })())
     } catch (e) {
       setLoadError(e instanceof TimeoutError
@@ -165,9 +159,10 @@ export default function BudgetReportPage() {
     } finally {
       setLoading(false)
     }
-  }
 
-  useEffect(() => { loadData() }, [budgetId])
+  }), [budgetId])
+
+  useEffect(() => { loadData() }, [loadData])
 
   async function handleCloseAll() {
     const ok = await confirm({
@@ -229,7 +224,6 @@ export default function BudgetReportPage() {
     .reduce((sum, t) => sum + parseAmount(t.amount), 0)
   const balance = totalIncome - totalExpense
 
-  const totalAssigned = envelopes.reduce((sum, e) => sum + parseAmount(e.assigned_amount), 0)
 
   // Sobres con meta (monto asignado > 0)
   const goalEnvelopes = envelopes
@@ -242,7 +236,6 @@ export default function BudgetReportPage() {
 
   const metCount = goalEnvelopes.filter(g => g.available >= -0.005).length
   const goalCount = goalEnvelopes.length
-  const overCount = goalCount - metCount
   const compliance = goalCount > 0 ? Math.round((metCount / goalCount) * 100) : 0
   const openCount = goalEnvelopes.filter(g => !g.env.closed).length
 

@@ -1,15 +1,16 @@
 'use client'
 
+import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { AlertTriangle } from 'lucide-react'
 
 export default function DashboardError({
-  error,
   reset,
 }: {
   error: Error & { digest?: string }
   reset: () => void
 }) {
+  const router = useRouter()
   return (
     <div className="flex flex-col items-center justify-center py-20 px-4 text-center">
       <div className="h-12 w-12 rounded-full bg-destructive/10 flex items-center justify-center mb-4">
@@ -20,7 +21,7 @@ export default function DashboardError({
         Ocurrió un error al cargar esta página. Puedes intentar de nuevo o volver al inicio.
       </p>
       <div className="flex gap-3">
-        <Button variant="outline" onClick={() => window.location.href = '/dashboard'}>
+        <Button variant="outline" onClick={() => router.push('/dashboard')}>
           Ir al inicio
         </Button>
         <Button onClick={reset}>

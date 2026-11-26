@@ -14,7 +14,7 @@ vi.mock('@/app/actions/envelope-balance', () => ({
 }))
 
 vi.mock('@/app/actions/transactions', () => ({
-  quickAddTransaction: (...args: any[]) => quickAddTransaction(...args),
+  quickAddTransaction: (...args: unknown[]) => quickAddTransaction(...args),
 }))
 
 vi.mock('@/utils/supabase/client', () => ({
@@ -53,11 +53,11 @@ function mockSupabase({
 
   from.mockImplementation((table: string) => {
     const result = table === 'budgets' ? budgets : categories
-    const builder: any = {
+    const builder = {
       select: () => builder,
       eq: (...args: unknown[]) => { eq(...args); return builder },
       order: () => Promise.resolve({ data: result }),
-      then: (resolve: any) => Promise.resolve({ data: result }).then(resolve),
+      then: (resolve: (value: { data: typeof result }) => unknown) => Promise.resolve({ data: result }).then(resolve),
     }
     return builder
   })

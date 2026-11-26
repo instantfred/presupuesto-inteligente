@@ -21,7 +21,7 @@ type SavingsGoalFormProps = {
   mode: 1 | 2
   formAction: (payload: FormData) => void
   formPending: boolean
-  formState: { error?: string; success?: string } | null
+  formState: { error?: string; success?: string | boolean } | null
   onModeChange: (mode: 1 | 2) => void
   onCancelEdit: () => void
   onTargetAmountChange: (value: number) => void

@@ -1,10 +1,14 @@
 'use server'
 
+import type { ActionResult } from '@/utils/action-result'
+
 import { revalidatePath } from 'next/cache'
+import { actionError } from '@/utils/action-errors'
+import { uuid, text } from '@/utils/validation'
 import { requireAdmin } from '@/utils/group-context'
 import { INVALID_INVITE_ROLE, isInvitableRole } from '@/utils/roles'
 
-export async function inviteUser(prevState: any, formData: FormData) {
+export async function inviteUser(_prevState: unknown, formData: FormData): Promise<ActionResult> {
   const email = formData.get('email') as string
   const groupId = formData.get('groupId') as string
   const role = formData.get('role') as string || 'editor'
@@ -23,30 +27,32 @@ export async function inviteUser(prevState: any, formData: FormData) {
   // un endpoint: se verifica también acá.
   let supabase
   try {
+    uuid(groupId)
+    text(email, 'Correo', 254)
     const context = await requireAdmin()
     if (context.groupId !== groupId) {
       return { error: 'Ese grupo no es el tuyo.' }
     }
     supabase = context.supabase
-  } catch (error: any) {
-    return { error: error.message }
+  } catch (error) {
+    return actionError(error)
   }
 
   const { error } = await supabase.rpc('invite_user_by_email', {
-    invitee_email: email,
+    invitee_email: email.trim().toLowerCase(),
     target_group_id: groupId,
     new_role: role,
   })
 
   if (error) {
-    return { error: error.message || 'No se pudo invitar al usuario.' }
+    return actionError(error)
   }
 
   revalidatePath('/dashboard/settings')
   return { success: 'Miembro agregado exitosamente.' }
 }
 
-export async function updateMemberRole(prevState: any, formData: FormData) {
+export async function updateMemberRole(_prevState: unknown, formData: FormData): Promise<ActionResult> {
   const groupId = formData.get('groupId') as string
   const userId = formData.get('userId') as string
   const newRole = formData.get('role') as string
@@ -61,13 +67,14 @@ export async function updateMemberRole(prevState: any, formData: FormData) {
 
   let supabase
   try {
+    uuid(groupId)
     const context = await requireAdmin()
     if (context.groupId !== groupId) {
       return { error: 'Ese grupo no es el tuyo.' }
     }
     supabase = context.supabase
-  } catch (error: any) {
-    return { error: error.message }
+  } catch (error) {
+    return actionError(error)
   }
 
   const { error } = await supabase.rpc('update_member_role', {
@@ -77,14 +84,14 @@ export async function updateMemberRole(prevState: any, formData: FormData) {
   })
 
   if (error) {
-    return { error: error.message || 'No se pudo cambiar el rol.' }
+    return actionError(error)
   }
 
   revalidatePath('/dashboard/settings')
   return { success: 'Rol actualizado.' }
 }
 
-export async function removeMember(prevState: any, formData: FormData) {
+export async function removeMember(_prevState: unknown, formData: FormData): Promise<ActionResult> {
   const groupId = formData.get('groupId') as string
   const userId = formData.get('userId') as string
 
@@ -94,13 +101,14 @@ export async function removeMember(prevState: any, formData: FormData) {
 
   let supabase
   try {
+    uuid(groupId)
     const context = await requireAdmin()
     if (context.groupId !== groupId) {
       return { error: 'Ese grupo no es el tuyo.' }
     }
     supabase = context.supabase
-  } catch (error: any) {
-    return { error: error.message }
+  } catch (error) {
+    return actionError(error)
   }
 
   const { error } = await supabase.rpc('remove_group_member', {
@@ -109,7 +117,7 @@ export async function removeMember(prevState: any, formData: FormData) {
   })
 
   if (error) {
-    return { error: error.message || 'No se pudo remover al miembro.' }
+    return actionError(error)
   }
 
   revalidatePath('/dashboard/settings')

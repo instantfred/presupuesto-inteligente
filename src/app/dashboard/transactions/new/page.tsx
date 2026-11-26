@@ -1,5 +1,7 @@
 'use client'
 
+import type { Row } from '@/types/database'
+
 import { useActionState, useEffect, useState } from 'react'
 import { createClient } from '@/utils/supabase/client'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -23,15 +25,15 @@ export default function NewTransactionPage() {
   const { toast } = useToast()
   const [selectedBudgetId, setSelectedBudgetId] = useState('')
   const [amount, setAmount] = useState('')
-  const [budgets, setBudgets] = useState<any[]>([])
-  const [categories, setCategories] = useState<any[]>([])
+  const [budgets, setBudgets] = useState<Row<'budgets'>[]>([])
+  const [categories, setCategories] = useState<Row<'categories'>[]>([])
   const [loading, setLoading] = useState(true)
   const [clientError, setClientError] = useState<string | null>(null)
   const { canEdit, loading: roleLoading } = useMyRole()
 
   const [selectedType, setSelectedType] = useState('expense')
-  const [selectedMainCategory, setSelectedMainCategory] = useState('')
-  const [selectedSubCategory, setSelectedSubCategory] = useState('')
+  const [mainChoice, setSelectedMainCategory] = useState('')
+  const [subChoice, setSelectedSubCategory] = useState('')
 
   useEffect(() => {
     async function loadData() {
@@ -56,31 +58,16 @@ export default function NewTransactionPage() {
   }, [])
 
   useEffect(() => {
-    if (!state?.success) return
+    if (!state?.success || !state.feedback) return
     toast(state.feedback.message, state.feedback.type)
     notifyTransactionsChanged()
     router.push('/dashboard/transactions')
   }, [state, toast, router])
 
   const filteredMainCategories = categories.filter(c => c.type === selectedType && !c.parent_id)
+  const selectedMainCategory = filteredMainCategories.some(c => c.id === mainChoice) ? mainChoice : filteredMainCategories[0]?.id || ''
   const filteredSubCategories = categories.filter(c => c.parent_id === selectedMainCategory)
-
-  // Ensure selected categories are valid when lists change
-  useEffect(() => {
-    if (filteredMainCategories.length > 0 && !filteredMainCategories.find(c => c.id === selectedMainCategory)) {
-      setSelectedMainCategory(filteredMainCategories[0].id)
-    } else if (filteredMainCategories.length === 0) {
-      setSelectedMainCategory('')
-    }
-  }, [selectedType, categories])
-
-  useEffect(() => {
-    if (filteredSubCategories.length > 0 && !filteredSubCategories.find(c => c.id === selectedSubCategory)) {
-      setSelectedSubCategory('') // Default to 'ninguna'
-    } else if (filteredSubCategories.length === 0) {
-      setSelectedSubCategory('')
-    }
-  }, [selectedMainCategory, categories])
+  const selectedSubCategory = filteredSubCategories.some(c => c.id === subChoice) ? subChoice : ''
 
   if (loading || roleLoading) {
     return <PageSkeleton />
@@ -121,7 +108,7 @@ export default function NewTransactionPage() {
   return (
     <div className="max-w-md mx-auto space-y-6">
       <h2 className="text-3xl font-bold">Nuevo Movimiento</h2>
-      
+
       <Card>
         <CardHeader>
           <CardTitle>Registrar Ingreso / Gasto</CardTitle>
@@ -147,10 +134,10 @@ export default function NewTransactionPage() {
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="type">Tipo</Label>
-                <select 
-                  id="type" 
-                  name="type" 
-                  
+                <select
+                  id="type"
+                  name="type"
+
                   required
                   value={selectedType}
                   onChange={(e) => setSelectedType(e.target.value)}
@@ -168,7 +155,7 @@ export default function NewTransactionPage() {
             <div className="space-y-2">
               <Label htmlFor="budgetId">Presupuesto</Label>
               <select id="budgetId" name="budgetId" required value={selectedBudgetId} onChange={e => setSelectedBudgetId(e.target.value)}>
-                {budgets.map((b: any) => (
+                {budgets.map((b) => (
                   <option key={b.id} value={b.id}>{b.name} ({b.start_date} → {b.end_date})</option>
                 ))}
               </select>
@@ -179,16 +166,16 @@ export default function NewTransactionPage() {
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="mainCategory">Categoría Principal</Label>
-                <select 
-                  id="mainCategory" 
-                  
+                <select
+                  id="mainCategory"
+
                   required
                   value={selectedMainCategory}
                   onChange={(e) => setSelectedMainCategory(e.target.value)}
                   disabled={filteredMainCategories.length === 0}
                 >
                   {filteredMainCategories.length === 0 && <option value="">Sin categorías</option>}
-                  {filteredMainCategories.map((c: any) => (
+                  {filteredMainCategories.map((c) => (
                     <option key={c.id} value={c.id}>{c.icon && `${c.icon} `}{c.name}</option>
                   ))}
                 </select>
@@ -203,7 +190,7 @@ export default function NewTransactionPage() {
                   disabled={filteredSubCategories.length === 0}
                 >
                   <option value="">Ninguna</option>
-                  {filteredSubCategories.map((c: any) => (
+                  {filteredSubCategories.map((c) => (
                     <option key={c.id} value={c.id}>{c.icon && `${c.icon} `}{c.name}</option>
                   ))}
                 </select>

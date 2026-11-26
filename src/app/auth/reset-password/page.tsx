@@ -32,9 +32,9 @@ export default function ResetPasswordPage() {
             id="password"
             name="password"
             type="password"
-            placeholder="Mínimo 6 caracteres"
+            placeholder="Mínimo 12 caracteres"
             required
-            minLength={6}
+            minLength={12}
             className="h-10"
           />
         </div>
@@ -46,7 +46,7 @@ export default function ResetPasswordPage() {
             type="password"
             placeholder="Repite tu contraseña"
             required
-            minLength={6}
+            minLength={12}
             className="h-10"
           />
         </div>
