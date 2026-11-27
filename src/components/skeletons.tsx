@@ -61,6 +61,14 @@ export function CategoriesSkeleton() {
   </div>
 }
 
+export function SavingsSkeleton() {
+  return <div className="budget-workspace" role="status" aria-label="Cargando ahorros">
+    <div className="mb-6 space-y-3"><Bone className="h-3 w-36" /><Bone className="h-8 w-40" /><Bone className="h-4 w-60 max-w-full" /></div>
+    <div className="budget-balance space-y-4"><Bone className="h-6 w-64 max-w-full" /><Bone className="h-12 w-48 max-w-full" /><Bone className="h-20 w-full" /></div>
+    <div className="budget-section"><Bone className="mb-4 h-5 w-40" /><div className="budget-alerts">{[1, 2].map(i => <div key={i} className="budget-balance space-y-5"><Bone className="h-5 w-36" /><Bone className="h-8 w-44 max-w-full" /><Bone className="h-2 w-full" /><Bone className="h-11 w-32" /></div>)}</div></div>
+  </div>
+}
+
 /** Generic page skeleton: title + card */
 export function PageSkeleton() {
   return (
