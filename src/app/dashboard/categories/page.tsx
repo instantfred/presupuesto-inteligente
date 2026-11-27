@@ -1,236 +1,124 @@
 'use client'
 
 import type { Row } from '@/types/database'
-
-import { useActionState, useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback } from 'react'
+import { Plus, Tag, AlertTriangle } from 'lucide-react'
 import { requireAuth } from '@/utils/auth-guard'
 import { fetchAllRows } from '@/utils/fetch-all-rows'
 import { createClient } from '@/utils/supabase/client'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
+import { withTimeout, TimeoutError } from '@/utils/with-timeout'
+import { deleteCategory } from '@/app/actions/categories'
 import { useMyRole } from '@/hooks/use-my-role'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { createCategory, updateCategory, deleteCategory } from '@/app/actions/categories'
-import { CheckCircle, Edit2, Trash2, X } from 'lucide-react'
 import { useConfirm } from '@/components/confirm-dialog'
-import { EmojiPicker } from '@/components/emoji-picker'
+import { useToast } from '@/components/toast'
 import { CategoriesSkeleton } from '@/components/skeletons'
+import { CategoryEditor } from '@/components/category-editor'
+import { CategoryTreeRow } from '@/components/category-tree-row'
+import { EmptyState } from '@/components/empty-state'
+import { Button } from '@/components/ui/button'
+
+type Category = Row<'categories'>
 
 export default function CategoriesPage() {
-
-
-  const [categories, setCategories] = useState<Row<'categories'>[]>([])
+  const [categories, setCategories] = useState<Category[]>([])
   const [loading, setLoading] = useState(true)
-  const [editingCategory, setEditingCategory] = useState<Row<'categories'> | null>(null)
-  const { canEdit } = useMyRole()
-  const [selectedIcon, setSelectedIcon] = useState('')
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
-  const [, setDeletingId] = useState<string | null>(null)
+  const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [editingCategory, setEditingCategory] = useState<Category | null>(null)
+  const { canEdit, groupName } = useMyRole()
   const confirm = useConfirm()
+  const { toast } = useToast()
 
-  const loadCategories = useCallback(() => requireAuth().then(async (user) => {
+  const loadCategories = useCallback(() => withTimeout(requireAuth().then(async user => {
     if (!user) return
-
+    setLoadError(null)
     const supabase = createClient()
-
     const { data: groupId, error: groupError } = await supabase.rpc('ensure_user_group')
-    if (groupError || !groupId) throw new Error('No se pudo cargar el presupuesto')
+    if (groupError || !groupId) throw new Error('No se pudo cargar el grupo')
     const { data } = await fetchAllRows((from, to) => supabase.from('categories').select('*').eq('group_id', groupId).order('name').order('id').range(from, to))
     setCategories(data)
-  }).catch(() => setDeleteError('No se pudieron cargar las categorías. Intenta recargar la página.')).finally(() => setLoading(false)), [])
+  })).catch(error => setLoadError(error instanceof TimeoutError
+    ? 'La conexión está tardando demasiado. Intentá de nuevo.'
+    : 'No se pudieron cargar las categorías. Intentá de nuevo.')).finally(() => setLoading(false)), [])
 
-  const [createState, createAction, isCreating] = useActionState(async (previous: unknown, form: FormData) => {
-    const result = await createCategory(previous, form)
-    if (result.success) { setSelectedIcon(''); await loadCategories() }
-    return result
-  }, null)
-  const [updateState, updateAction, isUpdating] = useActionState(async (previous: unknown, form: FormData) => {
-    const result = await updateCategory(previous, form)
-    if (result.success) { setSelectedIcon(''); setEditingCategory(null); await loadCategories() }
-    return result
-  }, null)
-
+  useEffect(() => { void loadCategories() }, [loadCategories])
   useEffect(() => {
-    loadCategories()
-  }, [loadCategories])
+    // El foco lleva al formulario también cuando está debajo de la lista en móvil.
+    if (editingCategory) document.getElementById('category-name')?.focus()
+  }, [editingCategory])
 
-  const handleDelete = async (id: string, name: string) => {
-    const ok = await confirm({
-      title: `¿Eliminar "${name}"?`,
-      description: 'Se perderá la referencia en las transacciones asociadas.',
-      confirmLabel: 'Eliminar',
-      variant: 'danger',
-    })
-    if (!ok) return
-    setDeleteError(null)
-    setDeletingId(id)
-    // Optimistic
-    const prev = categories
-    setCategories(p => p.filter(c => c.id !== id))
-    const res = await deleteCategory(id)
-    if (res.error) {
-      setCategories(prev)
-      setDeleteError(res.error)
+  const mainCategories = categories.filter(category => !category.parent_id)
+  const childrenByParent = new Map<string, Category[]>()
+  for (const category of categories) {
+    if (category.parent_id) {
+      const children = childrenByParent.get(category.parent_id) || []
+      children.push(category)
+      childrenByParent.set(category.parent_id, children)
     }
-    setDeletingId(null)
   }
 
-  const mainCategories = categories.filter(c => !c.parent_id)
+  async function handleDelete(category: Category) {
+    const hasChildren = categories.some(child => child.parent_id === category.id)
+    if (!await confirm({ title: `¿Eliminar "${category.name}"?`,
+      description: `${hasChildren ? 'También se eliminarán sus subcategorías. ' : ''}Se perderá la referencia en las transacciones asociadas.`,
+      confirmLabel: 'Eliminar', variant: 'danger' })) return
+    setDeleteError(null)
+    setDeletingId(category.id)
+    try {
+      const result = await deleteCategory(category.id)
+      if (result.error) setDeleteError(result.error)
+      else {
+        setEditingCategory(previous => previous?.id === category.id || previous?.parent_id === category.id ? null : previous)
+        toast('Categoría eliminada')
+        await loadCategories()
+      }
+    } catch {
+      setDeleteError('No se pudo eliminar la categoría. Intentá de nuevo.')
+    } finally { setDeletingId(null) }
+  }
 
-  const state = editingCategory ? updateState : createState
-  const isPending = editingCategory ? isUpdating : isCreating
-  const formAction = editingCategory ? updateAction : createAction
+  const renderRow = (category: Category, child = false) => <CategoryTreeRow category={category} child={child} canEdit={canEdit}
+    disabled={deletingId !== null} deleting={deletingId === category.id} onEdit={setEditingCategory} onDelete={handleDelete} />
 
-  return (
-    <div className="space-y-6">
-      <h2 className="text-2xl font-bold tracking-tight">Categorías</h2>
-
-      <div className={`grid gap-6 ${canEdit ? 'md:grid-cols-2' : ''}`}>
-        {canEdit && (
-        <Card className={editingCategory ? "border-info shadow-md" : ""}>
-          <CardHeader>
-            <div className="flex justify-between items-center">
-              <div>
-                <CardTitle>{editingCategory ? 'Editar Categoría' : 'Nueva Categoría'}</CardTitle>
-                <CardDescription>
-                  {editingCategory ? 'Modifica los detalles del sobre' : 'Crea un sobre para tu presupuesto'}
-                </CardDescription>
-              </div>
-              {editingCategory && (
-                <Button variant="ghost" size="sm" onClick={() => { setEditingCategory(null); setSelectedIcon('') }}>
-                  <X className="w-4 h-4" />
-                </Button>
-              )}
-            </div>
-          </CardHeader>
-          <CardContent>
-            <form key={editingCategory ? editingCategory.id : 'new-category'} action={formAction} className="space-y-4">
-              {editingCategory && <input type="hidden" name="id" value={editingCategory.id} />}
-
-              <div className="space-y-2">
-                <Label htmlFor="name">Nombre</Label>
-                <Input id="name" name="name" required placeholder="Ej: Supermercado" defaultValue={editingCategory?.name || ''} />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="type">Tipo</Label>
-                  <select id="type" name="type" required defaultValue={editingCategory?.type || 'expense'}>
-                    <option value="expense">Gasto</option>
-                    <option value="income">Ingreso</option>
-                    <option value="transfer">Transferencia</option>
-                  </select>
-                </div>
-                <div className="space-y-2">
-                  <Label>Icono</Label>
-                  <EmojiPicker
-                    value={selectedIcon}
-                    onChange={setSelectedIcon}
-                  />
-                </div>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="color">Color</Label>
-                <div className="flex space-x-2 items-center">
-                  <Input id="color" name="color" type="color" className="w-16 p-1 h-10 cursor-pointer" defaultValue={editingCategory?.color || '#6366f1'} />
-                  <span className="text-sm text-muted-foreground">Selecciona un color para esta categoría</span>
-                </div>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="parentId">Subcategoría de (Opcional)</Label>
-                <select id="parentId" name="parentId" defaultValue={editingCategory?.parent_id || ''}>
-                  <option value="">Ninguna (Categoría Principal)</option>
-                  {mainCategories.filter(c => c.id !== editingCategory?.id).map(cat => (
-                    <option key={cat.id} value={cat.id}>{cat.name}</option>
-                  ))}
-                </select>
-              </div>
-
-              {state?.error && (
-                <div className="p-3 border surface-danger text-sm rounded-lg">{state.error}</div>
-              )}
-              {state?.success && (
-                <div className="p-3 border surface-positive text-sm rounded-lg flex items-center gap-2">
-                  <CheckCircle className="w-4 h-4" /> {state.success}
-                </div>
-              )}
-
-              <Button type="submit" className={`w-full ${editingCategory ? 'bg-info text-white hover:bg-info/90' : ''}`} disabled={isPending}>
-                {isPending ? 'Guardando...' : editingCategory ? 'Guardar Cambios' : 'Crear Categoría'}
-              </Button>
-            </form>
-          </CardContent>
-        </Card>
-        )}
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Tus Categorías</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {deleteError && (
-              <p className="text-sm text-destructive bg-destructive/10 px-3 py-2 rounded-lg mb-3">{deleteError}</p>
-            )}
-            {loading ? (
-              <CategoriesSkeleton />
-            ) : mainCategories.length === 0 ? (
-              <p className="text-sm text-muted-foreground text-center py-4">{canEdit ? 'No tienes categorías aún. Crea tu primera categoría a la izquierda.' : 'Este grupo no tiene categorías todavía.'}</p>
-            ) : (
-              <ul className="space-y-3">
-                {mainCategories.map(cat => (
-                  <li key={cat.id} className="animate-fade-in bg-secondary rounded-lg border overflow-hidden">
-                    <div className="flex items-center justify-between p-3 group">
-                      <div className="flex items-center space-x-3">
-                        <div className="w-4 h-4 rounded-full flex-shrink-0" style={{ backgroundColor: cat.color || '#888888' }}></div>
-                        <span className="font-medium">{cat.icon && <span className="mr-2">{cat.icon}</span>}{cat.name}</span>
-                        <span className="text-xs font-semibold uppercase surface-neutral px-2 py-1 rounded">
-                          {cat.type === 'income' ? 'Ingreso' : cat.type === 'expense' ? 'Gasto' : 'Transferencia'}
-                        </span>
-                      </div>
-
-                      {canEdit && (
-                      <div className="flex items-center space-x-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                        <Button variant="ghost" size="icon" className="h-8 w-8 text-info-foreground hover:text-info-foreground hover:bg-info-soft" onClick={() => { setEditingCategory(cat); setSelectedIcon(cat.icon || '') }}>
-                          <Edit2 className="h-4 w-4" />
-                        </Button>
-                        <Button variant="ghost" size="icon" className="h-8 w-8 text-danger-foreground hover:text-danger-foreground hover:bg-danger-soft" onClick={() => handleDelete(cat.id, cat.name)}>
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </div>
-                      )}
-                    </div>
-                    {/* Subcategories */}
-                    {categories.filter(sub => sub.parent_id === cat.id).length > 0 && (
-                      <div className="bg-card border-t p-3 pl-8 space-y-2">
-                        {categories.filter(sub => sub.parent_id === cat.id).map(sub => (
-                          <div key={sub.id} className="flex justify-between items-center text-sm group">
-                            <div className="flex items-center space-x-2">
-                              <span className="text-muted-foreground">↳ {sub.icon && <span className="mr-1">{sub.icon}</span>}{sub.name}</span>
-                              <span className="text-[10px] uppercase text-muted-foreground">
-                                {sub.type === 'income' ? 'Ingreso' : sub.type === 'expense' ? 'Gasto' : 'Transferencia'}
-                              </span>
-                            </div>
-                            {canEdit && (
-                            <div className="flex items-center space-x-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                              <Button variant="ghost" size="icon" className="h-6 w-6 text-info-foreground hover:bg-info-soft" onClick={() => { setEditingCategory(sub); setSelectedIcon(sub.icon || '') }}>
-                                <Edit2 className="h-3 w-3" />
-                              </Button>
-                              <Button variant="ghost" size="icon" className="h-6 w-6 text-danger-foreground hover:bg-danger-soft" onClick={() => handleDelete(sub.id, sub.name)}>
-                                <Trash2 className="h-3 w-3" />
-                              </Button>
-                            </div>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
+  return <div className="budget-workspace categories-workspace">
+    <header className="budget-page-header">
+      <div><p className="budget-eyebrow">{groupName || 'Tu presupuesto'}</p><h1>Categorías</h1>
+        <p className="budget-date-range mt-2">Dale un lugar a cada ingreso, gasto y transferencia.</p>
       </div>
+      {canEdit && <a href="#category-editor" onClick={() => setEditingCategory(null)} className="budget-primary-action inline-flex items-center gap-2"><Plus className="size-4" aria-hidden="true" /> Nueva categoría</a>}
+    </header>
+    <div className="categories-layout" data-editor={canEdit}>
+      <section aria-labelledby="category-list-title" className="category-list-section">
+        <div className="budget-section-heading"><h2 id="category-list-title">Tus categorías</h2>
+          {!loading && !loadError && <p className="budget-caption">{mainCategories.length} {mainCategories.length === 1 ? 'principal' : 'principales'} · {categories.length - mainCategories.length} {categories.length - mainCategories.length === 1 ? 'subcategoría' : 'subcategorías'}</p>}
+        </div>
+        {deleteError && <p role="alert" className="surface-danger mb-3 rounded-lg p-3 text-sm">{deleteError}</p>}
+        {loading ? <CategoriesSkeleton /> : loadError ? <div className="category-load-error">
+          <AlertTriangle className="mx-auto mb-3 size-6 text-muted-foreground" aria-hidden="true" /><p role="alert">{loadError}</p>
+          <Button variant="outline" className="budget-secondary-action mt-4" onClick={() => { setLoading(true); void loadCategories() }}>Intentar de nuevo</Button>
+        </div> : mainCategories.length === 0 ? <div className="category-empty">
+          <EmptyState art="presupuesto" title="Todavía no hay categorías" description={canEdit
+            ? 'Creá una categoría principal y agregá subcategorías para organizar tus movimientos.'
+            : 'Cuando un editor del grupo cree categorías, las verás acá.'} />
+        </div> : <ul className="category-groups">
+          {mainCategories.map(category => <li key={category.id} className="category-group">
+            {renderRow(category)}
+            {!!childrenByParent.get(category.id)?.length && <ul className="category-children" aria-label={`Subcategorías de ${category.name}`}>
+              {childrenByParent.get(category.id)!.map(child => <li key={child.id}>{renderRow(child, true)}</li>)}
+            </ul>}
+          </li>)}
+        </ul>}
+        <p className="category-list-note"><Tag className="size-3.5 shrink-0" aria-hidden="true" /> Los iconos y colores te ayudan a reconocer tus categorías en toda la app.</p>
+      </section>
+      {canEdit && <section id="category-editor" className="category-editor" aria-labelledby="category-editor-title" tabIndex={-1}>
+        <CategoryEditor key={editingCategory?.id || 'new-category'} category={editingCategory} parents={mainCategories}
+          onCancel={() => setEditingCategory(null)} onSaved={async id => {
+            setEditingCategory(previous => previous?.id === id ? null : previous)
+            if (id) toast('Categoría actualizada')
+            await loadCategories()
+          }} />
+      </section>}
     </div>
-  )
+  </div>
 }

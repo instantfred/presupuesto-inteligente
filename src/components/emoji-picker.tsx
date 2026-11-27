@@ -41,12 +41,13 @@ const EMOJI_CATEGORIES: Record<string, string[]> = {
 }
 
 type EmojiPickerProps = {
+  id?: string
   value: string
   onChange: (emoji: string) => void
   name?: string
 }
 
-export function EmojiPicker({ value, onChange, name = 'icon' }: EmojiPickerProps) {
+export function EmojiPicker({ id, value, onChange, name = 'icon' }: EmojiPickerProps) {
   const [open, setOpen] = useState(false)
   const [activeTab, setActiveTab] = useState('Comida')
   const containerRef = useRef<HTMLDivElement>(null)
@@ -62,10 +63,15 @@ export function EmojiPicker({ value, onChange, name = 'icon' }: EmojiPickerProps
   }, [open])
 
   return (
-    <div className="relative" ref={containerRef}>
+    <div className="relative" ref={containerRef} onKeyDown={event => {
+      if (event.key === 'Escape' && open) { event.stopPropagation(); setOpen(false); containerRef.current?.querySelector('button')?.focus() }
+    }}>
       <input type="hidden" name={name} value={value} />
       <button
+        id={id}
         type="button"
+        aria-label="Elegir icono"
+        aria-expanded={open}
         onClick={() => setOpen(!open)}
         className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm flex items-center justify-between hover:bg-accent/50 transition-colors"
       >
@@ -86,7 +92,7 @@ export function EmojiPicker({ value, onChange, name = 'icon' }: EmojiPickerProps
       </button>
 
       {open && (
-        <div className="absolute z-50 top-full mt-1 right-0 w-72 bg-popover border border-border rounded-lg shadow-lg">
+        <div className="absolute z-50 top-full mt-1 right-0 w-[min(18rem,calc(100vw-3rem))] bg-popover border border-border rounded-lg shadow-lg">
           {/* Tabs */}
           <div className="flex overflow-x-auto gap-0.5 p-1.5 border-b border-border/60 scrollbar-hide">
             {Object.keys(EMOJI_CATEGORIES).map(cat => (

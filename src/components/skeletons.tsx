@@ -51,21 +51,14 @@ export function BudgetsSkeleton() {
   </div>
 }
 
-/** Categories: list items */
+/** Lista jerárquica de categorías durante la carga. */
 export function CategoriesSkeleton() {
-  return (
-    <div className="space-y-3">
-      {[1, 2, 3].map(i => (
-        <div key={i} className="bg-neutral-soft rounded-lg border p-3">
-          <div className="flex items-center gap-3">
-            <Bone className="h-4 w-4 rounded-full" />
-            <Bone className="h-4 w-32" />
-            <Bone className="h-5 w-14 rounded" />
-          </div>
-        </div>
-      ))}
-    </div>
-  )
+  return <div className="space-y-3" role="status" aria-label="Cargando categorías">
+    {[1, 2, 3].map(i => <div key={i} className="rounded-xl border border-border bg-card">
+      <div className="flex items-center gap-3 p-3"><Bone className="size-8 shrink-0 rounded-lg" /><Bone className="h-4 w-32 max-w-full" /></div>
+      <div className="flex items-center gap-3 border-t border-border p-3 pl-7"><Bone className="size-7 shrink-0 rounded-lg" /><Bone className="h-3 w-28 max-w-full" /></div>
+    </div>)}
+  </div>
 }
 
 /** Generic page skeleton: title + card */

@@ -51,4 +51,17 @@ describe('EmojiPicker', () => {
 
     expect(onChange).toHaveBeenCalledWith('')
   })
+
+  it('cierra con Escape desde una opción y devuelve el foco al selector', () => {
+    render(<EmojiPicker id="category-icon" value="" onChange={() => {}} />)
+    const trigger = screen.getByRole('button', { name: 'Elegir icono' })
+    fireEvent.click(trigger)
+    const option = screen.getByRole('button', { name: '🛒' })
+    option.focus()
+    fireEvent.keyDown(option, { key: 'Escape' })
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    expect(trigger).toHaveFocus()
+    expect(screen.queryByRole('button', { name: 'Finanzas' })).not.toBeInTheDocument()
+  })
+
 })
