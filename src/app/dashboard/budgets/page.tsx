@@ -2,10 +2,7 @@
 
 import type { Row } from '@/types/database'
 
-import { useActionState, useEffect, useState, useCallback } from 'react'
-import { requireAuth } from '@/utils/auth-guard'
-import { fetchAllRows } from '@/utils/fetch-all-rows'
-import { createClient } from '@/utils/supabase/client'
+import { useActionState, useState } from 'react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -13,74 +10,45 @@ import { Label } from '@/components/ui/label'
 import { createBudget, updateBudget, archiveBudget, unarchiveBudget, deleteBudget, cloneBudget } from '@/app/actions/budgets'
 import { useConfirm } from '@/components/confirm-dialog'
 import { useToast } from '@/components/toast'
-import { withTimeout, TimeoutError } from '@/utils/with-timeout'
 import {
   Calendar,
   CheckCircle,
-  ChevronRight,
   Archive,
-  ArchiveRestore,
-  Trash2,
   ChevronDown,
   Copy,
-  FileText,
   Pencil,
+  Plus,
 } from 'lucide-react'
-import Link from 'next/link'
 import { BudgetsSkeleton } from '@/components/skeletons'
 import { EmptyState } from '@/components/empty-state'
+import { BudgetPeriodRow } from '@/components/budget-period-row'
+import { BudgetPeriodDialog } from '@/components/budget-period-dialog'
+import { todayLocal } from '@/utils/date'
+import { useBudgetPeriods } from '@/hooks/use-budget-periods'
 import { useMyRole } from '@/hooks/use-my-role'
 
 export default function BudgetsPage() {
 
-  const { canEdit } = useMyRole()
-  const [budgets, setBudgets] = useState<Row<'budgets'>[]>([])
-  const [loading, setLoading] = useState(true)
+  const { canEdit, groupName } = useMyRole()
+  const { active, archived, currentCount, loading, refreshing, loadError, refresh: loadBudgets, loadMore } = useBudgetPeriods()
+  const activeBudgets = active.rows
+  const archivedBudgets = archived.rows
   const [archivedOpen, setArchivedOpen] = useState(false)
   const [actionLoading, setActionLoading] = useState<string | null>(null)
   const confirm = useConfirm()
   const { toast } = useToast()
 
-  const [loadError, setLoadError] = useState<string | null>(null)
   const [clientError, setClientError] = useState<string | null>(null)
   const [cloningFrom, setCloningFrom] = useState<Row<'budgets'> | null>(null)
   const [cloneLoading, setCloneLoading] = useState(false)
   const [editingBudget, setEditingBudget] = useState<Row<'budgets'> | null>(null)
   const [editLoading, setEditLoading] = useState(false)
 
-  const loadBudgets = useCallback(() => requireAuth().then(async (user) => {
-    if (!user) return
-    try {
-      await withTimeout((async () => {
-        const supabase = createClient()
-        setLoadError(null)
-
-        const { data: groupId, error: groupError } = await supabase.rpc('ensure_user_group')
-        if (groupError || !groupId) throw new Error('No se pudo cargar el presupuesto')
-        const { data } = await fetchAllRows((from, to) => supabase.from('budgets').select('*').eq('group_id', groupId).order('start_date', { ascending: false }).order('id').range(from, to))
-        setBudgets(data)
-      })())
-    } catch (e) {
-      setLoadError(e instanceof TimeoutError
-        ? 'La conexión está tardando demasiado. Revisa tu internet e intenta de nuevo.'
-        : 'Error al cargar los presupuestos.')
-    } finally {
-      setLoading(false)
-    }
-  }), [])
-
   const [state, formAction, isPending] = useActionState(async (previous: unknown, form: FormData) => {
     const result = await createBudget(previous, form)
     if (result.success) await loadBudgets()
     return result
   }, null)
-
-  useEffect(() => {
-    loadBudgets()
-  }, [loadBudgets])
-
-  const activeBudgets = budgets.filter(b => !b.archived)
-  const archivedBudgets = budgets.filter(b => b.archived)
 
   async function handleArchive(budget: Row<'budgets'>) {
     const ok = await confirm({
@@ -91,21 +59,17 @@ export default function BudgetsPage() {
     if (!ok) return
 
     setActionLoading(budget.id)
-    const prev = budgets
-    setBudgets(p => p.map(b => b.id === budget.id ? { ...b, archived: true } : b))
     const result = await archiveBudget(budget.id)
-    if (result.error) { setBudgets(prev); toast(result.error, 'error') }
-    else toast('Presupuesto archivado')
+    if (result.error) toast(result.error, 'error')
+    else { toast('Presupuesto archivado'); await loadBudgets() }
     setActionLoading(null)
   }
 
   async function handleUnarchive(budget: Row<'budgets'>) {
     setActionLoading(budget.id)
-    const prev = budgets
-    setBudgets(p => p.map(b => b.id === budget.id ? { ...b, archived: false } : b))
     const result = await unarchiveBudget(budget.id)
-    if (result.error) { setBudgets(prev); toast(result.error, 'error') }
-    else toast('Presupuesto restaurado')
+    if (result.error) toast(result.error, 'error')
+    else { toast('Presupuesto restaurado'); await loadBudgets() }
     setActionLoading(null)
   }
 
@@ -119,11 +83,9 @@ export default function BudgetsPage() {
     if (!ok) return
 
     setActionLoading(budget.id)
-    const prev = budgets
-    setBudgets(p => p.filter(b => b.id !== budget.id))
     const result = await deleteBudget(budget.id)
-    if (result.error) { setBudgets(prev); toast(result.error, 'error') }
-    else toast('Presupuesto eliminado')
+    if (result.error) toast(result.error, 'error')
+    else { toast('Presupuesto eliminado'); await loadBudgets() }
     setActionLoading(null)
   }
 
@@ -171,91 +133,6 @@ export default function BudgetsPage() {
     setCloneLoading(false)
   }
 
-  function BudgetItem({ budget, archived = false }: { budget: Row<'budgets'>; archived?: boolean }) {
-    const isLoading = actionLoading === budget.id
-    return (
-      <li className={`group animate-fade-in ${archived ? 'opacity-60' : ''}`}>
-        <div className="flex items-center gap-2 p-3.5 rounded-xl border border-border/60 hover:border-border hover:bg-secondary/50 pressable">
-          <Link href={`/dashboard/envelopes?budget=${budget.id}`} className="flex-1 min-w-0">
-            <span className="font-medium text-sm">{budget.name}</span>
-            <span className="flex items-center text-xs text-muted-foreground mt-0.5">
-              <Calendar className="w-3 h-3 mr-1.5" />
-              {budget.start_date} — {budget.end_date}
-            </span>
-          </Link>
-          <span className="text-[11px] font-medium uppercase text-muted-foreground bg-secondary px-2 py-0.5 rounded-md shrink-0 hidden sm:block">
-            {budget.frequency === 'monthly' ? 'Mensual' : 'Quincenal'}
-          </span>
-
-          {/* Actions */}
-          <div className="flex items-center gap-1 shrink-0">
-            {archived ? (
-              <>
-                {canEdit && (<>
-                <button
-                  onClick={() => handleUnarchive(budget)}
-                  disabled={isLoading}
-                  className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
-                  title="Restaurar"
-                >
-                  <ArchiveRestore className="h-4 w-4" />
-                </button>
-                <button
-                  onClick={() => handleDelete(budget)}
-                  disabled={isLoading}
-                  className="p-1.5 rounded-lg text-muted-foreground/40 hover:text-destructive hover:bg-destructive/10 transition-colors"
-                  title="Eliminar permanentemente"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-                </>)}
-              </>
-            ) : (
-              <>
-                <Link
-                  href={`/dashboard/budgets/${budget.id}/report`}
-                  className="p-1.5 rounded-lg text-muted-foreground/40 hover:text-foreground hover:bg-secondary transition-colors md:opacity-0 md:group-hover:opacity-100"
-                  title="Ver reporte"
-                >
-                  <FileText className="h-4 w-4" />
-                </Link>
-                {canEdit && (<>
-                <button
-                  onClick={() => setEditingBudget(budget)}
-                  disabled={isLoading}
-                  className="p-1.5 rounded-lg text-muted-foreground/40 hover:text-foreground hover:bg-secondary transition-colors md:opacity-0 md:group-hover:opacity-100"
-                  title="Editar"
-                >
-                  <Pencil className="h-4 w-4" />
-                </button>
-                <button
-                  onClick={() => setCloningFrom(budget)}
-                  disabled={isLoading}
-                  className="p-1.5 rounded-lg text-muted-foreground/40 hover:text-foreground hover:bg-secondary transition-colors md:opacity-0 md:group-hover:opacity-100"
-                  title="Duplicar"
-                >
-                  <Copy className="h-4 w-4" />
-                </button>
-                <button
-                  onClick={() => handleArchive(budget)}
-                  disabled={isLoading}
-                  className="p-1.5 rounded-lg text-muted-foreground/40 hover:text-foreground hover:bg-secondary transition-colors md:opacity-0 md:group-hover:opacity-100"
-                  title="Archivar"
-                >
-                  <Archive className="h-4 w-4" />
-                </button>
-                </>)}
-                <Link href={`/dashboard/envelopes?budget=${budget.id}`}>
-                  <ChevronRight className="w-4 h-4 text-muted-foreground/40 group-hover:text-foreground transition-colors" />
-                </Link>
-              </>
-            )}
-          </div>
-        </div>
-      </li>
-    )
-  }
-
   if (loadError) {
     return (
       <div className="flex flex-col items-center justify-center py-20 px-4 text-center">
@@ -263,41 +140,76 @@ export default function BudgetsPage() {
           <Calendar className="h-6 w-6 text-destructive" />
         </div>
         <p className="text-sm text-muted-foreground mb-4">{loadError}</p>
-        <button onClick={() => { setLoading(true); loadBudgets() }} className="text-sm font-medium text-brand-foreground underline underline-offset-4 transition-colors">
+        <button onClick={() => void loadBudgets()} className="text-sm font-medium text-brand-foreground underline underline-offset-4 transition-colors">
           Intentar de nuevo
         </button>
       </div>
     )
   }
 
-  return (
-    <div className="space-y-6">
-      <h2 className="text-2xl font-bold tracking-tight">Mis Presupuestos</h2>
+  const today = todayLocal()
+  const renderBudget = (budget: Row<'budgets'>) => <BudgetPeriodRow key={budget.id} budget={budget} today={today}
+    canEdit={canEdit} busy={actionLoading !== null || refreshing || active.loading || archived.loading} onEdit={setEditingBudget} onClone={setCloningFrom}
+    onArchive={handleArchive} onRestore={handleUnarchive} onDelete={handleDelete} />
 
-      <div className={`grid gap-6 ${canEdit ? 'md:grid-cols-2' : ''}`}>
-        {canEdit && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Crear Presupuesto</CardTitle>
-            <CardDescription>Define el período de tu presupuesto</CardDescription>
-          </CardHeader>
-          <CardContent>
+  return (
+    <div className="budget-workspace periods-workspace">
+      <header className="budget-page-header">
+        <div><p className="budget-eyebrow">{groupName || 'Tu presupuesto'}</p><h1>Presupuestos</h1>
+          <p className="budget-date-range mt-2">Organizá tus períodos y dale continuidad a tu presupuesto.</p>
+        </div>
+        {canEdit && <a href="#budget-create" className="budget-primary-action inline-flex items-center gap-2"><Plus className="size-4" aria-hidden="true" /> Nuevo período</a>}
+      </header>
+      {!loading && <dl className="periods-overview" aria-label="Resumen de períodos">
+        <div><dt>Sin archivar</dt><dd className="amount">{active.total}</dd></div>
+        <div><dt>En curso</dt><dd className="amount">{currentCount}</dd></div>
+        <div><dt>Archivados</dt><dd className="amount">{archived.total}</dd></div>
+      </dl>}
+      <div className="periods-layout" data-editor={canEdit}>
+        <div className="periods-lists">
+          <section aria-labelledby="active-periods-title">
+            <div className="budget-section-heading"><h2 id="active-periods-title">Tus períodos</h2><p className="budget-caption">Sin archivar</p></div>
+            {loading ? <BudgetsSkeleton /> : activeBudgets.length === 0 ? <div className="periods-empty">
+              <EmptyState art="presupuesto" title="No hay períodos activos" description={canEdit
+                ? 'Creá un período para empezar a repartir tu presupuesto en sobres.'
+                : 'Cuando un editor del grupo cree un período, lo verás acá.'} />
+            </div> : <ul className="periods-list">{activeBudgets.map(renderBudget)}</ul>}
+            {!loading && <PeriodPagination page={active} label="períodos" onLoad={() => void loadMore(false)} disabled={refreshing || actionLoading !== null} />}
+          </section>
+          {archived.total > 0 && <section className="periods-archive" aria-label="Períodos archivados">
+            <button type="button" className="periods-archive-toggle" aria-expanded={archivedOpen} aria-controls="archived-periods" onClick={() => { setArchivedOpen(!archivedOpen); if (!archivedOpen && !archived.loaded) void loadMore(true) }}>
+              <Archive className="size-4" aria-hidden="true" /><span>Archivados</span><span className="periods-count">{archived.total}</span>
+              <ChevronDown className={`ml-auto size-4 transition-transform ${archivedOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+            </button>
+            <p className="budget-caption">Conservá tu historial y restaurá un período cuando lo necesités.</p>
+            {archivedOpen && <div id="archived-periods" className="mt-4">
+              {!archived.loaded && archived.loading ? <BudgetsSkeleton /> : <ul className="periods-list">{archivedBudgets.map(renderBudget)}</ul>}
+              <PeriodPagination page={archived} label="archivados" onLoad={() => void loadMore(true)} disabled={refreshing || actionLoading !== null} />
+            </div>}
+          </section>}
+        </div>
+        {canEdit && <section id="budget-create" className="period-create" aria-labelledby="create-period-title" tabIndex={-1}>
+          <div className="period-create-heading"><span className="budget-eyebrow">Un nuevo comienzo</span><h2 id="create-period-title">Crear período</h2>
+            <p className="budget-caption">Definí las fechas y la frecuencia de tu presupuesto.</p>
+          </div>
+          <div className="period-create-content">
             <form
-              action={(formData) => {
+              action={formAction}
+              onSubmit={event => {
                 setClientError(null)
+                const formData = new FormData(event.currentTarget)
                 const start = formData.get('startDate') as string
                 const end = formData.get('endDate') as string
                 if (start && end && end <= start) {
+                  event.preventDefault()
                   setClientError('La fecha fin debe ser posterior a la fecha inicio.')
-                  return
                 }
-                formAction(formData)
               }}
               className="space-y-4"
             >
               <div className="space-y-2">
-                <Label htmlFor="name">Nombre (Ej: Mayo 2026)</Label>
-                <Input id="name" name="name" required />
+                <Label htmlFor="name">Nombre del período</Label>
+                <Input id="name" name="name" placeholder="Ej: Diciembre 2026" required />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="frequency">Frecuencia</Label>
@@ -318,93 +230,37 @@ export default function BudgetsPage() {
               </div>
 
               {(clientError || state?.error) && (
-                <p className="text-sm text-destructive bg-destructive/10 px-3 py-2 rounded-lg">{clientError || state?.error}</p>
+                <p role="alert" className="text-sm text-destructive bg-destructive/10 px-3 py-2 rounded-lg">{clientError || state?.error}</p>
               )}
               {state?.success && (
-                <p className="text-sm surface-positive px-3 py-2 rounded-lg flex items-center gap-2">
+                <p role="status" className="text-sm surface-positive px-3 py-2 rounded-lg flex items-center gap-2">
                   <CheckCircle className="w-4 h-4" /> {state.success}
                 </p>
               )}
 
-              <Button type="submit" className="w-full" disabled={isPending}>
+              <Button type="submit" className="budget-primary-action w-full" disabled={isPending}>
                 {isPending ? 'Creando...' : 'Crear Período'}
               </Button>
             </form>
-          </CardContent>
-        </Card>
-        )}
-
-        <div className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Presupuestos Activos</CardTitle>
-            </CardHeader>
-            <CardContent>
-              {loading ? (
-                <BudgetsSkeleton />
-              ) : activeBudgets.length === 0 ? (
-                <EmptyState
-                  art="presupuesto"
-                  className="py-4"
-                  title="No hay períodos activos"
-                  description={canEdit
-                    ? 'Creá uno arriba y empezá a repartirlo en sobres.'
-                    : 'Cuando un editor del grupo cree un período, lo verás acá.'}
-                />
-              ) : (
-                <ul className="space-y-2">
-                  {activeBudgets.map(b => (
-                    <BudgetItem key={b.id} budget={b} />
-                  ))}
-                </ul>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* Archived section */}
-          {archivedBudgets.length > 0 && (
-            <Card>
-              <CardHeader className="cursor-pointer" onClick={() => setArchivedOpen(!archivedOpen)}>
-                <div className="flex items-center justify-between">
-                  <CardTitle className="text-base flex items-center gap-2">
-                    <Archive className="h-4 w-4 text-muted-foreground" />
-                    Archivados
-                    <span className="text-xs font-normal text-muted-foreground bg-secondary px-2 py-0.5 rounded-full">
-                      {archivedBudgets.length}
-                    </span>
-                  </CardTitle>
-                  <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${archivedOpen ? 'rotate-180' : ''}`} />
-                </div>
-              </CardHeader>
-              {archivedOpen && (
-                <CardContent className="pt-0">
-                  <ul className="space-y-2">
-                    {archivedBudgets.map(b => (
-                      <BudgetItem key={b.id} budget={b} archived />
-                    ))}
-                  </ul>
-                </CardContent>
-              )}
-            </Card>
-          )}
-        </div>
+          </div>
+          <p className="period-create-note"><Copy className="size-3.5" aria-hidden="true" /> También podés duplicar un período existente para copiar sus sobres.</p>
+        </section>}
       </div>
 
       {/* Edit modal */}
       {editingBudget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onClick={() => setEditingBudget(null)}>
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
-          <Card className="relative z-10 w-full max-w-sm" onClick={e => e.stopPropagation()}>
+        <BudgetPeriodDialog labelId="edit-budget-title" onDismiss={() => setEditingBudget(null)}>
+          <Card>
             <CardHeader>
               <CardTitle className="text-base flex items-center gap-2">
-                <Pencil className="w-4 h-4" /> Editar presupuesto
+                <Pencil className="w-4 h-4" aria-hidden="true" /> <h2 id="edit-budget-title">Editar presupuesto</h2>
               </CardTitle>
               <CardDescription>
                 Cambia el nombre, las fechas o la frecuencia. Los sobres y transacciones no se modifican.
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <form action={handleUpdate} className="space-y-4">
+              <form onSubmit={event => { event.preventDefault(); void handleUpdate(new FormData(event.currentTarget)) }} className="space-y-4">
                 <div className="space-y-2">
                   <Label htmlFor="editName">Nombre</Label>
                   <Input id="editName" name="editName" required defaultValue={editingBudget.name} placeholder="Ej: Junio 2026" />
@@ -437,24 +293,23 @@ export default function BudgetsPage() {
               </form>
             </CardContent>
           </Card>
-        </div>
+        </BudgetPeriodDialog>
       )}
 
       {/* Clone modal */}
       {cloningFrom && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onClick={() => setCloningFrom(null)}>
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
-          <Card className="relative z-10 w-full max-w-sm" onClick={e => e.stopPropagation()}>
+        <BudgetPeriodDialog labelId="clone-budget-title" onDismiss={() => setCloningFrom(null)}>
+          <Card>
             <CardHeader>
               <CardTitle className="text-base flex items-center gap-2">
-                <Copy className="w-4 h-4" /> Duplicar presupuesto
+                <Copy className="w-4 h-4" aria-hidden="true" /> <h2 id="clone-budget-title">Duplicar presupuesto</h2>
               </CardTitle>
               <CardDescription>
                 Se copiarán los {cloningFrom.frequency === 'monthly' ? 'sobres mensuales' : 'sobres quincenales'} de &quot;{cloningFrom.name}&quot;
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <form action={handleClone} className="space-y-4">
+              <form onSubmit={event => { event.preventDefault(); void handleClone(new FormData(event.currentTarget)) }} className="space-y-4">
                 <div className="space-y-2">
                   <Label htmlFor="cloneName">Nombre del nuevo presupuesto</Label>
                   <Input id="cloneName" name="cloneName" required placeholder="Ej: Junio 2026" />
@@ -480,8 +335,23 @@ export default function BudgetsPage() {
               </form>
             </CardContent>
           </Card>
-        </div>
+        </BudgetPeriodDialog>
       )}
     </div>
   )
+}
+
+
+function PeriodPagination({ page, label, onLoad, disabled }: {
+  page: { rows: unknown[]; total: number; loading: boolean; error: string | null }
+  label: string; onLoad: () => void; disabled: boolean
+}) {
+  if (!page.total && !page.error) return null
+  return <div className="periods-pagination">
+    <p className="budget-caption" aria-live="polite">Mostrando {page.rows.length} de {page.total} {label}</p>
+    {page.error && <p className="text-xs text-danger-foreground" role="alert">{page.error}</p>}
+    {(page.rows.length < page.total || page.error) && <Button variant="outline" className="budget-secondary-action" onClick={onLoad} disabled={disabled || page.loading}>
+      {page.loading ? 'Cargando…' : page.error ? `Reintentar cargar ${label}` : `Cargar más ${label}`}
+    </Button>}
+  </div>
 }

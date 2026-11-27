@@ -37,21 +37,18 @@ export function TransactionsSkeleton() {
   )
 }
 
-/** Budgets: form placeholder + list */
+/** La lista de períodos conserva su estructura durante la carga. */
 export function BudgetsSkeleton() {
-  return (
-    <div className="space-y-3">
-      {[1, 2, 3].map(i => (
-        <div key={i} className="flex items-center gap-3 p-3.5 rounded-xl border border-border/60">
-          <div className="flex-1 space-y-1.5">
-            <Bone className="h-4 w-36" />
-            <Bone className="h-3 w-48" />
-          </div>
-          <Bone className="h-5 w-16 rounded-md" />
-        </div>
-      ))}
-    </div>
-  )
+  return <div className="space-y-3" role="status" aria-label="Cargando presupuestos">
+    {[1, 2, 3].map(i => <div key={i} className="rounded-2xl border border-border bg-card p-4">
+      <div className="flex items-start gap-3">
+        <Bone className="size-8 shrink-0 rounded-lg" />
+        <div className="min-w-0 flex-1 space-y-2"><Bone className="h-4 w-36 max-w-full" /><Bone className="h-3 w-48 max-w-full" /></div>
+        <Bone className="h-5 w-14 shrink-0" />
+      </div>
+      <div className="mt-4 flex justify-between border-t border-border pt-3"><Bone className="h-3 w-12" /><Bone className="h-6 w-32" /></div>
+    </div>)}
+  </div>
 }
 
 /** Categories: list items */
