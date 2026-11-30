@@ -66,7 +66,7 @@ describe('Ahorros: progreso, planificación y permisos', () => {
   it('calcula el resumen sólo con metas activas y permite al lector revisar todo el historial', async () => {
     mocks.canEdit = false
     render(<SavingsPage />); const trip = await ready()
-    const summary = screen.getByRole('region', { name: 'Mirá todo lo que ya construiste.' })
+    const summary = screen.getByRole('region', { name: 'Ahorrado en tus metas activas' })
     expect(within(summary).getByText(formatCurrency(1850, 'CRC', 0).replace(/\s/g, ' '))).toBeInTheDocument()
     expect(within(summary).getByText(formatCurrency(1250, 'CRC', 0).replace(/\s/g, ' '))).toBeInTheDocument()
     expect(within(trip).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '25')
@@ -79,7 +79,7 @@ describe('Ahorros: progreso, planificación y permisos', () => {
 
   it('lleva desde el próximo hito al formulario de aporte correspondiente', async () => {
     render(<SavingsPage />); await ready()
-    fireEvent.click(screen.getByRole('button', { name: 'Dar el siguiente paso' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar aporte' }))
     expect(screen.getByRole('form', { name: 'Registrar aporte a Fondo' })).toBeInTheDocument()
     expect(screen.getByLabelText('Monto del aporte')).toHaveFocus()
     expect(screen.getByLabelText('Fecha')).toHaveValue('2026-11-27')

@@ -80,11 +80,15 @@ export default function CategoriesPage() {
 
   const renderRow = (category: Category, child = false) => <CategoryTreeRow category={category} child={child} canEdit={canEdit}
     disabled={deletingId !== null} deleting={deletingId === category.id} onEdit={setEditingCategory} onDelete={handleDelete} />
+  const categoryGroups = [
+    { title: 'Gastos', categories: mainCategories.filter(category => category.type === 'expense') },
+    { title: 'Ingresos', categories: mainCategories.filter(category => category.type === 'income') },
+    { title: 'Transferencias', categories: mainCategories.filter(category => category.type !== 'expense' && category.type !== 'income') },
+  ]
 
-  return <div className="budget-workspace categories-workspace">
+  return <div className="budget-workspace editorial-workspace categories-workspace">
     <header className="budget-page-header">
       <div><p className="budget-eyebrow">{groupName || 'Tu presupuesto'}</p><h1>Categorías</h1>
-        <p className="budget-date-range mt-2">Dale un lugar a cada ingreso, gasto y transferencia.</p>
       </div>
       {canEdit && <a href="#category-editor" onClick={() => setEditingCategory(null)} className="budget-primary-action inline-flex items-center gap-2"><Plus className="size-4" aria-hidden="true" /> Nueva categoría</a>}
     </header>
@@ -101,14 +105,19 @@ export default function CategoriesPage() {
           <EmptyState art="presupuesto" title="Todavía no hay categorías" description={canEdit
             ? 'Creá una categoría principal y agregá subcategorías para organizar tus movimientos.'
             : 'Cuando un editor del grupo cree categorías, las verás acá.'} />
-        </div> : <ul className="category-groups">
-          {mainCategories.map(category => <li key={category.id} className="category-group">
-            {renderRow(category)}
-            {!!childrenByParent.get(category.id)?.length && <ul className="category-children" aria-label={`Subcategorías de ${category.name}`}>
-              {childrenByParent.get(category.id)!.map(child => <li key={child.id}>{renderRow(child, true)}</li>)}
-            </ul>}
-          </li>)}
-        </ul>}
+        </div> : categoryGroups.filter(group => group.categories.length > 0).map(group => (
+          <div key={group.title} className="category-type-group">
+            <h3>{group.title}</h3>
+            <ul className="category-groups" aria-label={group.title}>
+              {group.categories.map(category => <li key={category.id} className="category-group">
+                {renderRow(category)}
+                {!!childrenByParent.get(category.id)?.length && <ul className="category-children" aria-label={`Subcategorías de ${category.name}`}>
+                  {childrenByParent.get(category.id)!.map(child => <li key={child.id}>{renderRow(child, true)}</li>)}
+                </ul>}
+              </li>)}
+            </ul>
+          </div>
+        ))}
         <p className="category-list-note"><Tag className="size-3.5 shrink-0" aria-hidden="true" /> Los iconos y colores te ayudan a reconocer tus categorías en toda la app.</p>
       </section>
       {canEdit && <section id="category-editor" className="category-editor" aria-labelledby="category-editor-title" tabIndex={-1}>

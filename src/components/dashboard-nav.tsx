@@ -62,6 +62,7 @@ export function DashboardNav() {
   }
 
   const allLinks = [...mainLinks, ...secondaryLinks]
+  const secondaryActive = secondaryLinks.some(link => isActive(link.href))
 
   return (
     <>
@@ -73,13 +74,14 @@ export function DashboardNav() {
         que es justo el offset con el que los separadores de fecha se pegan
         (top-[calc(3rem+env(safe-area-inset-top))] en Movimientos).
       */}
-      <header className="fixed top-0 left-0 right-0 bg-card/80 backdrop-blur-xl border-b border-border/50 flex items-center gap-2.5 h-[calc(3rem+env(safe-area-inset-top))] md:hidden z-50 px-4 pt-safe">
+      <header className="dashboard-mobile-header fixed top-0 left-0 right-0 bg-card/80 backdrop-blur-xl border-b border-border/50 flex items-center gap-2.5 h-[calc(3rem+env(safe-area-inset-top))] md:hidden z-50 px-4 pt-safe">
         <Image src="/icon-192.png" alt="Presupuesto" width={28} height={28} className="rounded-lg" />
         <span className="font-heading font-bold text-sm tracking-tight">Presupuesto Inteligente</span>
+        {groupName && <span className="dashboard-mobile-group truncate" title={groupName}>{groupName}</span>}
       </header>
 
       {/* Mobile Bottom Navigation */}
-      <nav className="fixed bottom-0 left-0 right-0 bg-card/80 backdrop-blur-xl border-t border-border/50 flex justify-around items-center h-[calc(4rem+env(safe-area-inset-bottom))] md:hidden z-50 px-1 pb-safe">
+      <nav aria-label="Navegación principal" className="dashboard-mobile-nav fixed bottom-0 left-0 right-0 bg-card/80 backdrop-blur-xl border-t border-border/50 flex justify-around items-center h-[calc(4rem+env(safe-area-inset-bottom))] md:hidden z-50 px-1 pb-safe">
         {mainLinks.map(link => {
           const Icon = link.icon
           const active = isActive(link.href)
@@ -110,8 +112,9 @@ export function DashboardNav() {
           onClick={() => setMoreOpen(true)}
           aria-label="Más opciones"
           aria-expanded={moreOpen}
+          data-active={secondaryActive}
           className={`flex flex-col items-center justify-center w-full h-full pressable ${
-            secondaryLinks.some(l => isActive(l.href)) ? 'text-brand-foreground' : 'text-muted-foreground/60'
+            secondaryActive ? 'text-brand-foreground' : 'text-muted-foreground/60'
           }`}
         >
           <MoreHorizontal className="h-5 w-5 mb-0.5" />
@@ -171,7 +174,7 @@ export function DashboardNav() {
       )}
 
       {/* Desktop Sidebar */}
-      <nav className="hidden md:flex fixed left-0 top-0 bottom-0 z-40 w-56 bg-card border-r border-border/50 flex-col p-5">
+      <nav aria-label="Navegación principal" className="dashboard-sidebar hidden md:flex fixed left-0 top-0 bottom-0 z-40 w-56 bg-card border-r border-border/50 flex-col p-5">
         <div className="flex items-center gap-2.5 mb-10">
           <div className="h-9 w-9 bg-zinc-900 rounded-xl flex items-center justify-center overflow-hidden shrink-0">
             <Image src="/icon-192.png" alt="Presupuesto" width={36} height={36} className="object-contain" />

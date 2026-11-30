@@ -107,7 +107,7 @@ export function MembersCard({
             return (
               <div
                 key={member.user_id}
-                className="flex items-center gap-3 p-3 rounded-xl bg-secondary/50 group"
+                className="settings-member-row flex items-center gap-3 p-3 rounded-xl bg-secondary/50 group"
               >
                 {/* Avatar */}
                 <div className="h-9 w-9 rounded-full bg-secondary flex items-center justify-center text-sm font-semibold text-muted-foreground shrink-0">
@@ -223,7 +223,7 @@ export function MembersCard({
                   <option value="editor">Editor</option>
                   <option value="viewer">Lector</option>
                 </select>
-                <Button type="submit" disabled={invitePending} className="h-10 sm:w-auto">
+                <Button type="submit" disabled={invitePending} className="settings-primary h-10 sm:w-auto">
                   {invitePending ? 'Invitando...' : 'Invitar'}
                 </Button>
               </div>

@@ -811,8 +811,6 @@ select.budget-period-select:disabled { opacity: 1; }
 .savings-spotlight h3 { font-size: 1rem; font-weight: 500; letter-spacing: -.02em; overflow-wrap: anywhere; }
 .savings-spotlight > p { font-size: .8125rem; line-height: 1.7; color: var(--muted-foreground); margin: .875rem 0; }
 .savings-spotlight strong { color: var(--foreground); font-weight: 500; }
-.savings-progress-ring { width: 4.25rem; height: 4.25rem; display: grid; place-items: center; border-radius: 50%; background: conic-gradient(var(--brand-foreground) var(--savings-progress), var(--border) 0); flex-shrink: 0; }
-.savings-progress-ring > span { display: grid; place-items: center; background: var(--card); width: 3.5rem; height: 3.5rem; border-radius: 50%; color: var(--brand-foreground); font-family: var(--font-heading), sans-serif; font-size: .875rem; font-weight: 500; }
 .savings-spotlight-trophy { width: 2rem; height: 2rem; color: var(--brand-foreground); margin-bottom: .875rem; }
 .savings-goals-grid { display: grid; gap: 1rem; align-items: start; }
 .savings-goal-anchor { min-width: 0; scroll-margin-top: calc(5rem + env(safe-area-inset-top)); }

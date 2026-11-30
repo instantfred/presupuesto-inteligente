@@ -7,7 +7,7 @@ import { fetchAllRows } from '@/utils/fetch-all-rows'
 import { createClient } from '@/utils/supabase/client'
 import { Button } from '@/components/ui/button'
 import Link from 'next/link'
-import { Wallet, ArrowRight, ArrowUpRight, ArrowDownLeft, AlertTriangle, CheckCircle2 } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, ChevronDown, AlertTriangle, CheckCircle2 } from 'lucide-react'
 import { useEffect, useMemo, useState, useCallback } from 'react'
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid, Legend } from 'recharts'
 import { formatCurrency, parseAmount } from '@/utils/currency'
@@ -212,11 +212,6 @@ export default function DashboardPage() {
   const totalIncomeShown = useCountUp(totalIncome)
   const totalExpenseShown = useCountUp(totalExpense)
 
-  // Marca de "dónde deberías ir" en cada barra de sobre
-  const paceFraction = activeBudget
-    ? periodPace(activeBudget.start_date, activeBudget.end_date)?.elapsedFraction ?? null
-    : null
-
   const tightEnvelopes = useMemo(() => {
     const byId = new Map(categories.map(c => [c.id, c]))
     return pickTightEnvelopes(
@@ -287,7 +282,7 @@ export default function DashboardPage() {
 
   if (loadError) {
     return (
-      <div className="flex flex-col items-center justify-center py-20 px-4 text-center">
+      <div className="summary-workspace flex flex-col items-center justify-center py-20 px-4 text-center">
         <div className="h-12 w-12 rounded-full bg-destructive/10 flex items-center justify-center mb-4">
           <AlertTriangle className="h-6 w-6 text-destructive" />
         </div>
@@ -299,8 +294,18 @@ export default function DashboardPage() {
     )
   }
 
+  const daysToEnd = activeBudget ? daysFromToday(activeBudget.end_date) : 0
+  const elapsedFraction = activeBudget ? periodPace(activeBudget.start_date, activeBudget.end_date)?.elapsedFraction : undefined
+  const expenseRows = topExpenses.length === 0 ? <p className="summary-muted py-3 text-sm">Todavía no hay gastos en este período.</p> : (
+    <ol className="summary-expenses">{topExpenses.map(transaction => <li key={transaction.id}>
+      <div className="min-w-0"><p>{transaction.detail || transaction.categories?.name || 'Sin detalle'}</p><p className="summary-muted text-xs">{transaction.categories?.name || 'Sin categoría'}</p></div>
+      <time dateTime={transaction.date} className="summary-muted">{parseDateString(transaction.date).toLocaleDateString('es-CR', { day: 'numeric', month: 'short' })}</time>
+      <strong className="amount">{formatCurrency(parseAmount(transaction.amount), currency, decimals)}</strong>
+    </li>)}</ol>
+  )
+
   return (
-    <div className="budget-workspace">
+    <div className="budget-workspace summary-workspace">
       {!activeBudget ? (
         <EmptyState art="presupuesto" className="py-16"
           title={canEdit ? 'Crea tu primer presupuesto' : 'Todavía no hay presupuestos'}
@@ -308,90 +313,92 @@ export default function DashboardPage() {
           action={canEdit && <Link href="/dashboard/budgets"><Button size="lg">Comenzar <ArrowRight className="h-4 w-4" /></Button></Link>} />
       ) : (
         <>
-          <BudgetPageHeader title="Tu resumen" groupName={groupName} budget={activeBudget} budgets={budgets}
-            onPeriodChange={switchBudget} actions={<Link href="/dashboard/budgets"><Button variant="outline" className="budget-secondary-action">Gestionar períodos</Button></Link>} />
+          <BudgetPageHeader title="Resumen" groupName={groupName} budget={activeBudget} budgets={budgets}
+            onPeriodChange={switchBudget} actions={<Link href="/dashboard/budgets" className="summary-period-link">Gestionar períodos</Link>} />
 
-          <section className="budget-balance" aria-label="Balance del período">
-            <div className="budget-balance-main">
-              <div>
-                <h2 className="budget-caption">Saldo del período</h2>
-                <p className={`budget-balance-value amount ${availableBalance < 0 ? 'text-danger-foreground' : ''}`}>{formatCurrency(availableBalanceShown, currency, decimals)}</p>
-                <p className="budget-balance-note">Lo que queda de tus ingresos después de los gastos.</p>
-              </div>
-              <div className="budget-daily">
-                <div><h2 className="budget-caption">Disponible por día</h2><p className="budget-balance-note">{daysFromToday(activeBudget.end_date) < 0 ? 'Referencia del período finalizado.' : `Saldo repartido en ${remainingDays} ${remainingDays === 1 ? 'día' : 'días'}.`}</p></div>
-                <p className="budget-daily-value amount">{formatCurrency(safeToSpendShown, currency, decimals)}</p>
-              </div>
-            </div>
-            <div className="budget-balance-footer">
-              <div className="budget-balance-stat"><h2 className="budget-caption"><ArrowDownLeft aria-hidden="true" className="h-4 w-4 text-brand-foreground" />Ingresos</h2><p className="amount">{formatCurrency(totalIncomeShown, currency, decimals)}</p></div>
-              <div className="budget-balance-stat"><h2 className="budget-caption"><ArrowUpRight aria-hidden="true" className="h-4 w-4 text-muted-foreground" />Gastos</h2><p className="amount">{formatCurrency(totalExpenseShown, currency, decimals)}</p></div>
-            </div>
-          </section>
-
-          <PaceCard compact startDate={activeBudget.start_date} endDate={activeBudget.end_date} spent={assignedSpent} assigned={totalAssigned} currency={currency} decimals={decimals} />
-
-          <section className="budget-section" aria-labelledby="envelopes-to-review">
-            <div className="budget-section-heading">
-              <div className="flex min-w-0 flex-wrap items-center gap-2"><h2 id="envelopes-to-review">Sobres para revisar</h2>
-                {tightEnvelopes.length > 0 && <span className="rounded-md bg-caution-soft px-2 py-1 text-[11px] text-caution-foreground">{tightEnvelopes.length} por revisar</span>}
-              </div>
-              <Link href={`/dashboard/envelopes?budget=${activeBudget.id}`} className="budget-text-link">Ver sobres <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5" /></Link>
-            </div>
-            {envelopes.length === 0 ? (
-              <div className="budget-alert flex flex-wrap items-center justify-between gap-3"><p className="text-sm text-muted-foreground">Todavía no repartiste este período en sobres.</p>
-                {canEdit && <Link href={`/dashboard/envelopes?budget=${activeBudget.id}`} className="budget-text-link">Asignar sobres <ArrowRight className="h-4 w-4" /></Link>}
-              </div>
-            ) : tightEnvelopes.length === 0 ? (
-              <p className="flex items-center gap-2 text-sm text-muted-foreground"><CheckCircle2 className="h-4 w-4 text-positive shrink-0" />Todos tus sobres van holgados por ahora.</p>
-            ) : (
-              <div className="budget-alerts">
-                {tightEnvelopes.map(env => {
-                  const over = env.spent > env.assigned
-                  const percentage = env.fraction * 100
-                  return (
-                    <Link key={env.categoryId} href={`/dashboard/envelopes?budget=${activeBudget.id}`} className="budget-alert pressable"
-                      data-tone={over ? 'danger' : percentage >= 80 ? 'caution' : 'brand'} aria-label={`Revisar sobre ${env.name}`}>
-                      <div className="flex items-center justify-between gap-2"><span className="flex min-w-0 items-center gap-2 text-sm font-medium"><span className="budget-category-icon" aria-hidden="true">{env.icon || <Wallet className="h-4 w-4" />}</span><span className="break-words">{env.name}</span></span>
-                        <span className={`shrink-0 rounded-md px-1.5 py-1 text-[11px] font-medium ${over ? 'surface-danger' : percentage >= 80 ? 'surface-caution' : 'surface-neutral'}`}>{over ? 'Sobregiro' : `${Math.round(percentage)}% usado`}</span>
-                      </div>
-                      <span className="budget-meter-wrap"><span className="budget-meter" role="progressbar" aria-label={`Gasto de ${env.name}`} aria-valuenow={Math.round(Math.min(percentage, 100))} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${Math.min(percentage, 100)}%` }} /></span>
-                        {paceFraction !== null && <span aria-hidden="true" className="budget-meter-marker" style={{ left: `calc(${Math.min(paceFraction * 100, 100)}% - 1px)` }} />}
-                      </span>
-                      <span className="budget-alert-footer"><span>{over ? 'Excedido por' : 'Quedan'} <strong className="amount">{formatCurrency(Math.abs(env.assigned - env.spent), currency, decimals)}</strong></span><span>de {formatCurrency(env.assigned, currency, decimals)}</span></span>
-                    </Link>
-                  )
-                })}
-              </div>
-            )}
-            {envelopes.length > 0 && <p className="mt-3 text-xs text-muted-foreground">{unassigned === 0 ? 'Todos tus ingresos están asignados.' : <><span className={`amount ${unassigned < 0 ? 'text-danger-foreground' : ''}`}>{formatCurrency(Math.abs(unassigned), currency, decimals)}</span> {unassigned < 0 ? 'asignados por encima de tus ingresos.' : 'de tus ingresos todavía sin asignar.'}</>}</p>}
-          </section>
-
-          <div className="budget-lower-grid">
-            <section className="budget-section" aria-labelledby="largest-expenses">
-              <div className="budget-section-heading"><h2 id="largest-expenses">Gastos más altos</h2><Link href={`/dashboard/transactions?budget=${activeBudget.id}&type=expense`} className="budget-text-link">Ver todos <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5" /></Link></div>
-              {topExpenses.length === 0 ? <p className="text-sm text-muted-foreground">Todavía no hay gastos en este período.</p> : (
-                <ol className="budget-expense-list">{topExpenses.map(t => <li key={t.id}>
-                  <span className="budget-category-icon" aria-hidden="true">{t.categories?.icon || <Wallet className="h-4 w-4" />}</span>
-                  <div className="min-w-0 flex-1"><p className="break-words text-sm font-medium">{t.detail || t.categories?.name || 'Sin detalle'}</p><p className="mt-0.5 text-xs text-muted-foreground">{t.categories?.name || 'Sin categoría'} · <time dateTime={t.date}>{parseDateString(t.date).toLocaleDateString('es-CR', { day: 'numeric', month: 'short' })}</time></p></div>
-                  <span className="budget-expense-amount amount">{formatCurrency(parseAmount(t.amount), currency, decimals)}</span>
-                </li>)}</ol>
-              )}
+          <div className="summary-overview">
+            <section className="summary-balance" aria-labelledby="summary-balance-title">
+              <h2 id="summary-balance-title" className="summary-muted">Saldo del período</h2>
+              <p className={`summary-balance-value ${availableBalance < 0 ? 'summary-negative' : ''}`}>{formatCurrency(availableBalanceShown, currency, decimals)}</p>
+              <dl className="summary-flow">
+                <div><dt className="summary-muted">Ingresos</dt><dd className="amount">{formatCurrency(totalIncomeShown, currency, decimals)}</dd></div>
+                <div><dt className="summary-muted">Gastos</dt><dd className="amount">{formatCurrency(totalExpenseShown, currency, decimals)}</dd></div>
+              </dl>
             </section>
-            <section className="budget-section" aria-labelledby="category-spending">
-              <div className="budget-section-heading"><h2 id="category-spending">Categorías de mayor gasto</h2><span className="text-xs text-muted-foreground">Top 5</span></div>
-              {topCategories.length === 0 ? <p className="text-sm text-muted-foreground">La distribución aparecerá al registrar gastos.</p> : (
-                <ol className="budget-category-list">{topCategories.map((category, index) => {
-                  const percentage = totalExpense > 0 ? category.total / totalExpense * 100 : 0
-                  return <li key={`${category.name}-${index}`}>
-                    <div className="flex items-center justify-between gap-2"><p className="min-w-0 break-words text-xs">{category.icon && <span className="mr-1" aria-hidden="true">{category.icon}</span>}{category.name}</p><span className="amount shrink-0 text-xs font-medium">{formatCurrency(category.total, currency, decimals)}</span></div>
-                    <div className="budget-meter" role="progressbar" aria-label={`Porcentaje del gasto en ${category.name}`} aria-valuenow={Math.round(percentage)} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${percentage}%`, backgroundColor: category.color }} /></div>
-                    <p className="mt-1 text-[11px] text-muted-foreground">{category.count} {category.count === 1 ? 'movimiento' : 'movimientos'} · {Math.round(percentage)}% del gasto</p>
-                  </li>
-                })}</ol>
-              )}
+            <section className="summary-pace" aria-label="Ritmo y disponible por día">
+              <PaceCard editorial startDate={activeBudget.start_date} endDate={activeBudget.end_date} spent={assignedSpent} assigned={totalAssigned} currency={currency} decimals={decimals} />
+              <div className="summary-daily">
+                <div><h2>Disponible por día</h2><p className="summary-daily-context">{daysToEnd < 0 ? 'Referencia del período finalizado' : daysToEnd === 0 ? 'Último día' : `${remainingDays} ${remainingDays === 1 ? 'día restante' : 'días restantes'}`}</p></div>
+                <p className="summary-daily-value amount">{formatCurrency(safeToSpendShown, currency, decimals)}</p>
+              </div>
             </section>
           </div>
+
+          <div className="summary-ledger">
+            <section aria-labelledby="envelopes-to-review">
+              <div className="summary-ledger-heading">
+                <h2 id="envelopes-to-review">Sobres para revisar</h2>
+                {tightEnvelopes.length > 0 && <span className="summary-muted pr-5">Disponible</span>}
+              </div>
+              {envelopes.length === 0 ? (
+                <div className="py-3"><p className="summary-muted text-sm">Todavía no repartiste este período en sobres.</p>
+                  {canEdit && <Link href={`/dashboard/envelopes?budget=${activeBudget.id}`} className="budget-text-link">Asignar sobres <ArrowRight className="h-4 w-4" /></Link>}
+                </div>
+              ) : tightEnvelopes.length === 0 ? (
+                <p className="summary-muted flex items-center gap-2 py-3 text-sm"><CheckCircle2 className="h-4 w-4 text-positive shrink-0" aria-hidden="true" />Todos tus sobres van holgados por ahora.</p>
+              ) : (
+                <div>
+                  {tightEnvelopes.map(env => {
+                    const available = env.assigned - env.spent
+                    const percent = Math.round(env.fraction * 100)
+                    const barPercent = Math.max(0, Math.min(env.fraction * 100, 100))
+                    return (
+                      <details key={env.categoryId} className="summary-envelope" data-over={available < 0}>
+                        <summary><span className="summary-envelope-mark" aria-hidden="true" /><span>{env.name}</span>
+                          <strong className="amount"><span className="sr-only">{available < 0 ? 'Sobregiro: ' : 'Disponible: '}</span>{formatCurrency(available, currency, decimals)}</strong>
+                          <ChevronDown aria-hidden="true" className="h-4 w-4" />
+                        </summary>
+                        <p className="summary-muted">Gastaste <strong className="amount">{formatCurrency(env.spent, currency, decimals)}</strong> de <strong className="amount">{formatCurrency(env.assigned, currency, decimals)}</strong> asignados · {percent}% usado</p>
+                        <span className="budget-meter-wrap" aria-hidden="true">
+                          <span className="budget-meter"><span style={{ width: `${barPercent}%` }} /></span>
+                          {elapsedFraction !== undefined && <span className="budget-meter-marker" style={{ left: `clamp(0px, ${elapsedFraction * 100}%, calc(100% - 2px))` }} />}
+                        </span>
+                      </details>
+                    )
+                  })}
+                </div>
+              )}
+              <div className="summary-ledger-footer">
+                {envelopes.length > 0 && <p className="summary-muted">{unassigned === 0 ? 'Todos tus ingresos están asignados.' : <><span className={`amount ${unassigned < 0 ? 'summary-negative' : ''}`}>{formatCurrency(Math.abs(unassigned), currency, decimals)}</span> {unassigned < 0 ? 'asignados por encima de tus ingresos.' : 'de tus ingresos todavía sin asignar.'}</>}</p>}
+                <Link href={`/dashboard/envelopes?budget=${activeBudget.id}`} className="summary-text-link">Ver sobres <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5" /></Link>
+              </div>
+            </section>
+
+            <details className="summary-expense-disclosure">
+              <summary className="summary-ledger-heading"><h2>Gastos más altos</h2><ChevronDown aria-hidden="true" className="h-4 w-4" /></summary>
+              {expenseRows}
+              <Link href={`/dashboard/transactions?budget=${activeBudget.id}&type=expense`} className="summary-text-link">Ver todos los gastos <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5" /></Link>
+            </details>
+            <section className="summary-expense-desktop" aria-labelledby="largest-expenses">
+              <div className="summary-ledger-heading"><h2 id="largest-expenses">Gastos más altos</h2><span className="summary-muted">Monto</span></div>
+              {expenseRows}
+              <Link href={`/dashboard/transactions?budget=${activeBudget.id}&type=expense`} className="summary-text-link">Ver todos los gastos <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5" /></Link>
+            </section>
+          </div>
+
+          <section className="budget-section" aria-labelledby="category-spending">
+            <div className="budget-section-heading"><h2 id="category-spending">Categorías de mayor gasto</h2><span className="text-xs text-muted-foreground">Top 5</span></div>
+            {topCategories.length === 0 ? <p className="text-sm text-muted-foreground">La distribución aparecerá al registrar gastos.</p> : (
+              <ol className="budget-category-list">{topCategories.map((category, index) => {
+                const percentage = totalExpense > 0 ? category.total / totalExpense * 100 : 0
+                return <li key={`${category.name}-${index}`}>
+                  <div className="flex items-center justify-between gap-2"><p className="min-w-0 break-words text-xs">{category.icon && <span className="mr-1" aria-hidden="true">{category.icon}</span>}{category.name}</p><span className="amount shrink-0 text-xs font-medium">{formatCurrency(category.total, currency, decimals)}</span></div>
+                  <div className="budget-meter" role="progressbar" aria-label={`Porcentaje del gasto en ${category.name}`} aria-valuenow={Math.round(percentage)} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${percentage}%`, backgroundColor: category.color }} /></div>
+                  <p className="mt-1 text-[11px] text-muted-foreground">{category.count} {category.count === 1 ? 'movimiento' : 'movimientos'} · {Math.round(percentage)}% del gasto</p>
+                </li>
+              })}</ol>
+            )}
+          </section>
 
           <details className="budget-trend">
             <summary>Distribución completa y tendencia mensual</summary>

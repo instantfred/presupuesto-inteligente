@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import DashboardPage from '@/app/dashboard/page'
 import { EnvelopesView } from '@/app/dashboard/envelopes/EnvelopesView'
 
@@ -59,18 +59,28 @@ beforeEach(() => {
 describe('Resumen con datos de Supabase simulados', () => {
   it('mantiene los cálculos, prioriza sobres y conserva gráficos y navegación', async () => {
     render(<DashboardPage />)
-    await screen.findByRole('heading', { name: 'Tu resumen' })
-    const balance = screen.getByRole('region', { name: 'Balance del período' })
+    await screen.findByRole('heading', { name: 'Resumen', level: 1 })
+    const balance = screen.getByRole('region', { name: 'Saldo del período' })
     expect(balance).toHaveTextContent(/₡1\s002\s000/)
     expect(balance).toHaveTextContent(/₡1\s200\s000/)
     expect(balance).toHaveTextContent(/₡198\s000/)
     expect(screen.getByRole('heading', { name: 'Saldo del período' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Disponible por día' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Revisar sobre Alimentación' })).toHaveAttribute('href', '/dashboard/envelopes?budget=nov')
-    expect(screen.getByRole('heading', { name: 'Sobres para revisar' }).compareDocumentPosition(screen.getByRole('heading', { name: 'Gastos más altos' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Ver sobres' })).toHaveAttribute('href', '/dashboard/envelopes?budget=nov')
+    const envelopes = screen.getByRole('region', { name: 'Sobres para revisar' })
+    const envelope = within(envelopes).getByText('Alimentación').closest('details')!
+    expect(envelope).not.toHaveAttribute('open')
+    fireEvent.click(envelope.querySelector('summary')!)
+    expect(envelope).toHaveAttribute('open')
+    expect(envelope).toHaveTextContent(/₡198\s000 de ₡220\s000 asignados · 90% usado/)
+
+    const mobileExpenses = screen.getAllByText('Gastos más altos').find(title => title.closest('summary'))!.closest('details')!
+    expect(envelopes.compareDocumentPosition(mobileExpenses) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(mobileExpenses).not.toHaveAttribute('open')
+    fireEvent.click(mobileExpenses.querySelector('summary')!)
+    expect(within(mobileExpenses).getByRole('link', { name: 'Ver todos los gastos' })).toHaveAttribute('href', '/dashboard/transactions?budget=nov&type=expense')
     expect(screen.getByText('8 movimientos · 100% del gasto')).toBeInTheDocument()
     expect(screen.getByText('Distribución completa y tendencia mensual').closest('details')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Ver todos' })).toHaveAttribute('href', '/dashboard/transactions?budget=nov&type=expense')
   })
 })
 

@@ -48,9 +48,9 @@ export function GroupSwitcher({ groups }: { groups: MyGroup[] }) {
           {groups.map(group => (
             <li key={group.group_id}>
               <div
-                className={`flex items-center gap-3 p-3 rounded-xl border ${
+                className={`settings-group-row flex items-center gap-3 p-3 rounded-xl border ${
                   group.is_active ? 'bg-brand-soft border-brand-border' : 'border-border/60'
-                }`}
+                }`} data-active={group.is_active}
               >
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full surface-neutral">
                   {group.is_active
@@ -99,7 +99,7 @@ export function GroupSwitcher({ groups }: { groups: MyGroup[] }) {
                 required
                 className="h-10 flex-1"
               />
-              <Button type="submit" disabled={renamePending} className="h-10 sm:w-auto">
+              <Button type="submit" disabled={renamePending} className="settings-primary h-10 sm:w-auto">
                 {renamePending ? 'Guardando...' : 'Guardar'}
               </Button>
             </div>

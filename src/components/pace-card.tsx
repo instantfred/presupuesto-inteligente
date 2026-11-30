@@ -1,7 +1,9 @@
 'use client'
 
+import type { CSSProperties } from 'react'
 import { Gauge, TrendingUp, CheckCircle2, AlertTriangle } from 'lucide-react'
 import { formatCurrency } from '@/utils/currency'
+import { daysFromToday } from '@/utils/date'
 import {
   periodPace,
   spendingPace,
@@ -56,6 +58,7 @@ export function PaceCard({
   currency,
   decimals,
   compact = false,
+  editorial = false,
 }: {
   startDate: string
   endDate: string
@@ -64,9 +67,15 @@ export function PaceCard({
   currency: string
   decimals: number
   compact?: boolean
+  editorial?: boolean
 }) {
   const period = periodPace(startDate, endDate)
-  if (!period || assigned <= 0) return null
+  if (!period || assigned <= 0) return editorial ? (
+    <div className="summary-pace-empty">
+      <h2>Ritmo de los sobres</h2>
+      <p>{period ? 'Asigná dinero a tus sobres para ver el ritmo de gasto.' : 'El ritmo no está disponible para este período.'}</p>
+    </div>
+  ) : null
 
   const pace = spendingPace(spent, assigned, period.elapsedFraction)
   if (pace.status === 'sin-datos') return null
@@ -77,6 +86,31 @@ export function PaceCard({
   const spentPercent = percent(pace.spentFraction)
   const finished = period.remainingDays === 0
   const canProject = !finished && period.elapsedFraction >= MIN_FRACTION_TO_PROJECT
+
+  if (editorial) {
+    const closed = daysFromToday(endDate) < 0
+    return (
+      <>
+        <div className="summary-pace-heading">
+          <h2>Ritmo de los sobres</h2>
+          <span>{closed ? 'Período terminado' : `Día ${period.elapsedDays} de ${period.totalDays}`}</span>
+        </div>
+        <div className="summary-pace-meter" style={{
+          '--summary-spent': `${Math.min(Math.max(pace.spentFraction, 0), 1) * 100}%`,
+          '--summary-elapsed': `${period.elapsedFraction * 100}%`,
+        } as CSSProperties}>
+          <div className="summary-pace-used"><span>Gasto en sobres</span><strong className="amount">{spentPercent}%</strong></div>
+          <div className="summary-pace-track" aria-hidden="true"><span /><i /></div>
+          <div className="summary-pace-ruler" aria-hidden="true" />
+          <div className="summary-pace-scale" data-edge={periodPercent === 0 ? 'start' : periodPercent === 100 ? 'end' : undefined}>
+            <span aria-hidden="true">0%</span><span>{periodPercent}% del período</span><span aria-hidden="true">100%</span>
+          </div>
+        </div>
+        <p className="summary-pace-note"><strong>{closed ? style.pastLabel : style.label}</strong> · {formatCurrency(spent, currency, decimals)} de {formatCurrency(assigned, currency, decimals)} asignados</p>
+        {canProject && <p className="summary-pace-note">Proyección al cierre: {formatCurrency(pace.projected, currency, decimals)}</p>}
+      </>
+    )
+  }
 
   if (compact) return (
     <details className={`budget-pace ${style.badge}`}>

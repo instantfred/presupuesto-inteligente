@@ -8,7 +8,7 @@ import { useSearchParams } from 'next/navigation'
 import { createClient } from '@/utils/supabase/client'
 import { Button } from '@/components/ui/button'
 import Link from 'next/link'
-import { PlusCircle, Edit2, Trash2, Filter, AlertTriangle, Download, Search, X, ChevronDown, MoreHorizontal, ArrowDownLeft, ArrowUpRight } from 'lucide-react'
+import { PlusCircle, Edit2, Trash2, Filter, AlertTriangle, Download, Search, X, ChevronDown, MoreHorizontal, ArrowDownLeft, ArrowUpRight, CalendarDays } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { formatCurrency, parseAmount } from '@/utils/currency'
 import { requireAuth } from '@/utils/auth-guard'
@@ -360,12 +360,11 @@ function TransactionsView({ initialBudget, initialCategory, initialType }: {
   }
 
   return (
-    <div className="budget-workspace transactions-workspace">
+    <div className="budget-workspace editorial-workspace transactions-workspace">
       <header className="budget-page-header">
         <div>
           <p className="budget-eyebrow">{groupName || 'Tu presupuesto'}</p>
           <h1>Movimientos</h1>
-          <p className="budget-date-range mt-2">Cada ingreso y gasto, en un solo lugar.</p>
         </div>
         <div className="budget-header-actions">
           {summary.count > 0 && (
@@ -382,13 +381,6 @@ function TransactionsView({ initialBudget, initialCategory, initialType }: {
 
       <section className="transactions-controls" aria-label="Filtrar movimientos">
         <div className="transactions-toolbar">
-          <div className="transactions-period">
-            <label htmlFor="transaction-budget" className="budget-caption">Período</label>
-            <select id="transaction-budget" value={filterBudgetId} onChange={e => setFilterBudgetId(e.target.value)}>
-              <option value="all">Todos los presupuestos</option>
-              {budgets.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
-            </select>
-          </div>
           <div className="transactions-search">
             <Search className="size-4" aria-hidden="true" />
             <Input aria-label="Buscar movimientos" placeholder="Buscar por detalle o categoría…" value={filterSearch}
@@ -400,6 +392,13 @@ function TransactionsView({ initialBudget, initialCategory, initialType }: {
             {hasActiveFilters && <span className="transactions-filter-dot" aria-label="Filtros activos" />}
             <ChevronDown className={`size-3 transition-transform ${showFilters ? 'rotate-180' : ''}`} aria-hidden="true" />
           </button>
+          <div className="transactions-period">
+            <label htmlFor="transaction-budget" className="budget-caption">Período</label>
+            <select id="transaction-budget" value={filterBudgetId} onChange={e => setFilterBudgetId(e.target.value)}>
+              <option value="all">Todos los presupuestos</option>
+              {budgets.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+            </select>
+          </div>
         </div>
         {showFilters && <div id="transaction-filters" className="transactions-filter-fields animate-fade-in">
           <div><label htmlFor="transaction-type">Tipo</label>
@@ -428,11 +427,10 @@ function TransactionsView({ initialBudget, initialCategory, initialType }: {
       {loading ? <TransactionsSkeleton /> : <>
         <section className="budget-balance transactions-summary" aria-label="Totales de movimientos" aria-busy={refreshing}>
           <div className="transactions-net">
-            <p className="budget-caption">Balance de movimientos</p>
+            <p className="budget-caption">Balance</p>
             <p className={`amount budget-balance-value ${summary.income < summary.expense ? 'text-danger-foreground' : ''}`}>
               {formatCurrency(summary.income - summary.expense, currency, decimals)}
             </p>
-            <p className="budget-balance-note">Ingresos menos gastos · según los filtros seleccionados</p>
           </div>
           <dl className="transactions-summary-stats">
             <div><dt><ArrowDownLeft className="size-3.5" aria-hidden="true" /> Ingresos</dt>
@@ -440,6 +438,7 @@ function TransactionsView({ initialBudget, initialCategory, initialType }: {
             <div><dt><ArrowUpRight className="size-3.5" aria-hidden="true" /> Gastos</dt>
               <dd className="amount">−{formatCurrency(summary.expense, currency, decimals)}</dd></div>
           </dl>
+          <p className="budget-balance-note">Ingresos menos gastos · según los filtros seleccionados</p>
         </section>
 
         <section className="budget-section" aria-labelledby="transaction-history-title" aria-busy={refreshing}>
@@ -457,7 +456,10 @@ function TransactionsView({ initialBudget, initialCategory, initialType }: {
           </div> : <div className={`transactions-ledger transition-opacity ${refreshing ? 'opacity-60' : ''}`}>
             <div className="transactions-column-head" aria-hidden="true"><span>Movimiento</span><span>Categoría / período</span><span>Monto</span><span /></div>
             {dates.map(date => <section key={date} aria-label={formatDate(date)}>
-              <div className="transactions-date"><h3>{formatDate(date)}</h3><span>{grouped[date].length} movimiento{grouped[date].length !== 1 ? 's' : ''}</span></div>
+              <div className="transactions-date">
+                <h3><CalendarDays aria-hidden="true" className="size-4 shrink-0" /><time dateTime={date}>{formatDate(date)}</time></h3>
+                <span>{grouped[date].length} movimiento{grouped[date].length !== 1 ? 's' : ''}</span>
+              </div>
               <ul>
                 {grouped[date].map(t => {
                   const isIncome = t.type === 'income'

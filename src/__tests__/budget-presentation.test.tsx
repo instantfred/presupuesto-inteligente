@@ -109,3 +109,34 @@ describe('Ritmo compacto', () => {
     expect(within(details).getByText(/La marca indica/)).toBeInTheDocument()
   })
 })
+
+describe('Ritmo del Resumen', () => {
+  it('muestra el sobregiro completo y limita el relleno al ancho de la regla', () => {
+    const { container } = render(<PaceCard editorial startDate="2020-11-01" endDate="2020-11-30" spent={125000} assigned={100000} currency="CRC" decimals={0} />)
+    expect(screen.getByText('125%')).toBeInTheDocument()
+    expect(screen.getByText('100% del período')).toBeInTheDocument()
+    expect(screen.getByText('Exceso de gastos')).toBeInTheDocument()
+    const meter = container.querySelector<HTMLElement>('.summary-pace-meter')
+    expect(meter?.style.getPropertyValue('--summary-spent')).toBe('100%')
+    expect(meter?.style.getPropertyValue('--summary-elapsed')).toBe('100%')
+  })
+
+  it('mantiene abierto el período durante su último día', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2026, 10, 30, 12))
+    try {
+      render(<PaceCard editorial startDate="2026-11-01" endDate="2026-11-30" spent={90000} assigned={100000} currency="CRC" decimals={0} />)
+      expect(screen.getByText('Día 30 de 30')).toBeInTheDocument()
+      expect(screen.getByText('Vas al día')).toBeInTheDocument()
+      expect(screen.queryByText('Período terminado')).not.toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('explica el estado sin asignaciones sin mostrar un medidor vacío', () => {
+    render(<PaceCard editorial startDate="2020-11-01" endDate="2020-11-30" spent={0} assigned={0} currency="CRC" decimals={0} />)
+    expect(screen.getByText(/asigná dinero a tus sobres/i)).toBeInTheDocument()
+    expect(screen.queryByText('Gasto en sobres')).not.toBeInTheDocument()
+  })
+})

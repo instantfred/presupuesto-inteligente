@@ -46,8 +46,8 @@ export default async function SettingsPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <h2 className="text-2xl font-bold tracking-tight">Configuración</h2>
+    <div className="budget-workspace editorial-workspace settings-workspace space-y-6">
+      <header className="budget-page-header"><h1>Ajustes</h1></header>
 
       {groups.length > 0 && <GroupSwitcher groups={groups} />}
 

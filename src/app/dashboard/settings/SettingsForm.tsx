@@ -57,8 +57,8 @@ export function SettingsForm({
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <form action={formAction} className="space-y-4 max-w-sm">
-          <div className="space-y-2">
+        <form action={formAction} className="settings-format-form">
+          <div className="settings-format-field space-y-2">
             <Label htmlFor="currency">Moneda</Label>
             <select id="currency" name="currency" defaultValue={initialCurrency}>
               <option value="USD">Dólares (USD $)</option>
@@ -66,7 +66,7 @@ export function SettingsForm({
             </select>
           </div>
 
-          <div className="space-y-2">
+          <div className="settings-format-field space-y-2">
             <Label htmlFor="decimals">Decimales</Label>
             <select id="decimals" name="decimals" defaultValue={initialDecimals}>
               <option value="0">0 (Ej: $1,500)</option>
@@ -83,7 +83,7 @@ export function SettingsForm({
             </div>
           )}
 
-          <Button type="submit" disabled={isPending}>
+          <Button type="submit" disabled={isPending} className="settings-primary">
             {isPending ? 'Guardando...' : 'Guardar Preferencias'}
           </Button>
         </form>

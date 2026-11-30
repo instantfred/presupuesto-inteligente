@@ -1,7 +1,7 @@
 'use client'
 
-import { useState, useEffect, useCallback, useMemo, type CSSProperties } from 'react'
-import { Target, Trophy, Archive, ChevronDown, Plus, ArrowUpRight, Sparkles } from 'lucide-react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
+import { Target, Trophy, Archive, ChevronDown, Plus, ArrowUpRight } from 'lucide-react'
 import { fetchAllRows } from '@/utils/fetch-all-rows'
 import { createClient } from '@/utils/supabase/client'
 import { createSavingsGoal, updateSavingsGoal, deleteSavingsGoal, completeSavingsGoal, archiveSavingsGoal, addContribution, deleteContribution } from '@/app/actions/savings'
@@ -128,21 +128,24 @@ export default function SavingsPage() {
   if (loadError) return <div className="py-20 text-center"><Target className="mx-auto mb-4 size-8 text-muted-foreground" aria-hidden="true" />
     <p role="alert" className="mb-4 text-sm text-muted-foreground">{loadError}</p><Button variant="outline" onClick={() => { setLoading(true); void loadData() }}>Intentar de nuevo</Button></div>
 
-  return <div className="budget-workspace savings-workspace">
-    <header className="budget-page-header"><div><p className="budget-eyebrow">{groupName || 'Tu presupuesto'}</p><h1>Ahorros</h1><p className="budget-date-range mt-2">Tus planes merecen un lugar para crecer.</p></div>
+  return <div className="budget-workspace editorial-workspace savings-workspace">
+    <header className="budget-page-header"><div><p className="budget-eyebrow">{groupName || 'Tu presupuesto'}</p><h1>Ahorros</h1></div>
       {canEdit && <Button className="budget-primary-action" disabled={busy} onClick={() => openPlanner()} aria-expanded={showPlanner} aria-controls="savings-planner"><Plus className="size-4" aria-hidden="true" /> Nueva meta</Button>}
     </header>
     <section className="savings-hero" aria-labelledby="savings-hero-title">
-      <div className="savings-hero-main"><p className="budget-eyebrow"><Sparkles className="size-3.5" aria-hidden="true" /> Cada aporte cuenta</p><h2 id="savings-hero-title">{totalSaved > 0 ? 'Mirá todo lo que ya construiste.' : 'Los grandes planes empiezan con un paso.'}</h2>
-        <p className="savings-total amount">{formatCurrency(totalSaved, currency, decimals)}</p><p className="budget-caption">Ahorrado en tus metas activas</p>
+      <div className="savings-hero-main"><h2 id="savings-hero-title">Ahorrado en tus metas activas</h2>
+        <p className="savings-total amount">{formatCurrency(totalSaved, currency, decimals)}</p>
         <dl className="savings-hero-stats"><div><dt>En marcha</dt><dd>{activeGoals.length} meta{activeGoals.length !== 1 ? 's' : ''}</dd></div><div><dt>Completadas</dt><dd>{completedGoals.length}</dd></div><div><dt>Por alcanzar en metas activas</dt><dd className="amount">{formatCurrency(totalRemaining, currency, decimals)}</dd></div></dl>
       </div>
       <div className="savings-spotlight">{spotlight ? <>
-        <div className="savings-spotlight-heading"><div className="savings-progress-ring" style={{ '--savings-progress': `${spotlight.percentage}%` } as CSSProperties} role="img" aria-label={`${spotlight.goal.name}: ${Math.floor(spotlight.percentage)}% ahorrado`}><span aria-hidden="true">{Math.floor(spotlight.percentage)}%</span></div>
-          <div className="min-w-0"><p className="budget-eyebrow">{spotlight.reached ? 'Un logro para celebrar' : 'Tu siguiente hito'}</p><h3>{spotlight.goal.name}</h3></div></div>
+        <div className="savings-spotlight-heading">
+          <div className="min-w-0"><p className="budget-eyebrow">{spotlight.reached ? 'Objetivo alcanzado' : 'Próximo hito'}</p><h3>{spotlight.goal.name}</h3></div>
+          <strong className="savings-spotlight-percent amount">{Math.floor(spotlight.percentage)}%</strong>
+        </div>
+        <div className="savings-spotlight-meter" aria-hidden="true"><span style={{ width: `${spotlight.percentage}%` }} />{!spotlight.reached && <i style={{ left: `${spotlight.nextMilestone}%` }} />}</div>
         <p>{spotlight.reached ? 'Ya reuniste el objetivo de esta meta. Podés marcarla como lograda.' : <>Con <strong className="amount">{formatCurrency(spotlight.toNextMilestone, currency, decimals)}</strong> más alcanzás el <strong>{spotlight.nextMilestone}%</strong>. Paso a paso también se llega.</>}</p>
         {canEdit ? <Button variant="outline" className="budget-secondary-action" disabled={busy} onClick={() => spotlight.reached ? void handleComplete(spotlight.goal) : setContributingGoalId(spotlight.goal.id)}>
-          {spotlight.reached ? 'Marcar como lograda' : 'Dar el siguiente paso'}<ArrowUpRight className="size-4" aria-hidden="true" /></Button> : <a className="budget-text-link" href={`#savings-goal-${spotlight.goal.id}`}>Ver meta <ArrowUpRight className="size-3.5" aria-hidden="true" /></a>}
+          {spotlight.reached ? 'Marcar como lograda' : 'Registrar aporte'}<ArrowUpRight className="size-4" aria-hidden="true" /></Button> : <a className="budget-text-link" href={`#savings-goal-${spotlight.goal.id}`}>Ver meta <ArrowUpRight className="size-3.5" aria-hidden="true" /></a>}
       </> : <><Trophy className="savings-spotlight-trophy" aria-hidden="true" /><h3>{completedGoals.length ? 'Ya sabés lo que es llegar.' : '¿Qué te gustaría hacer posible?'}</h3><p>{completedGoals.length ? 'Tus metas completadas siguen acá. Cuando quieras, podés empezar un nuevo plan.' : 'Un fondo de tranquilidad, un viaje o ese proyecto pendiente. Elegí tu próximo propósito.'}</p>
         {canEdit && <Button variant="outline" className="budget-secondary-action" onClick={() => openPlanner()} disabled={busy}>Crear mi próxima meta <Plus className="size-4" aria-hidden="true" /></Button>}
       </>}</div>

@@ -276,7 +276,7 @@ export function EnvelopesView() {
   const paceFraction = periodPace(budget.start_date, budget.end_date)?.elapsedFraction ?? null
 
   return (
-    <div className="budget-workspace">
+    <div className="budget-workspace editorial-workspace envelopes-workspace">
       <BudgetPageHeader title="Tus sobres" groupName={groupName} budget={budget} budgets={budgets}
         onPeriodChange={id => { setLoading(true); router.push(`/dashboard/envelopes?budget=${id}`) }}
         actions={<><Link href="/dashboard/budgets"><Button variant="outline" className="budget-secondary-action">Períodos</Button></Link><Link href={`/dashboard/budgets/${budget.id}/report`}><Button variant="outline" className="budget-secondary-action"><FileText aria-hidden="true" className="h-4 w-4" />Reporte</Button></Link></>} />
@@ -286,9 +286,10 @@ export function EnvelopesView() {
         <div>
           <div className="flex flex-wrap items-center gap-2"><h2 className="budget-caption">Sin asignar</h2><span className={`rounded-md px-2 py-1 text-[11px] font-medium ${unassignedTone.badge}`}>{unassignedTone.label}</span></div>
           <p className={`budget-funding-value amount mt-1 ${unassigned < 0 ? unassignedTone.text : ''}`}>{formatCurrency(unassigned, currency, decimals)}</p>
-          <p className="budget-balance-note">{unassigned < 0 ? 'Asignaste más dinero del que ingresó en este período.' : 'Ingresos que todavía no tienen un sobre.'}</p>
         </div>
         <dl className="budget-funding-stats"><div><dt>Ingresos</dt><dd className="amount">{formatCurrency(totalIncome, currency, decimals)}</dd></div><div><dt>Asignado a sobres</dt><dd className="amount">{formatCurrency(totalAssigned, currency, decimals)}</dd></div></dl>
+        {totalIncome > 0 && <div className="envelopes-funding-meter" aria-hidden="true"><span style={{ width: `${Math.max(0, Math.min(totalAssigned / totalIncome * 100, 100))}%` }} /></div>}
+        <p className="budget-balance-note">{unassigned < 0 ? 'Asignaste más dinero del que ingresó en este período.' : 'Ingresos que todavía no tienen un sobre.'}</p>
       </section>
 
       <PaceCard compact startDate={budget.start_date} endDate={budget.end_date} spent={assignedSpent} assigned={totalAssigned} currency={currency} decimals={decimals} />
@@ -296,7 +297,7 @@ export function EnvelopesView() {
       {totalIncome === 0 && <div className="mt-4 flex items-start gap-2 rounded-xl border p-3 text-sm surface-caution"><AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" /><p>No hay ingresos registrados en este período. {canEdit && <><Link href="/dashboard/transactions/new" className="font-medium underline underline-offset-4">Registra un ingreso</Link> para empezar a asignar sobres.</>}</p></div>}
 
       <section className="budget-section" aria-labelledby="budget-envelopes-title">
-        <div className="budget-section-heading"><h2 id="budget-envelopes-title">Tus sobres</h2><span className="text-xs text-muted-foreground">{envelopes.length} {envelopes.length === 1 ? 'sobre' : 'sobres'} · {envelopes.filter(envelope => envelope.closed).length} cerrados</span></div>
+        <div className="budget-section-heading"><h2 id="budget-envelopes-title">Sobres del período</h2><span className="text-xs text-muted-foreground">{envelopes.length} {envelopes.length === 1 ? 'sobre' : 'sobres'} · {envelopes.filter(envelope => envelope.closed).length} cerrados</span></div>
         {subcategories.length === 0 ? (
           <Card><CardContent className="p-8 text-center"><Wallet className="mx-auto mb-3 h-10 w-10 text-muted-foreground/40" /><p className="mb-3 text-sm text-muted-foreground">No hay subcategorías de gasto para asignar sobres.</p>{canEdit && <Link href="/dashboard/categories"><Button variant="outline" className="budget-secondary-action">Crear subcategorías</Button></Link>}</CardContent></Card>
         ) : (
