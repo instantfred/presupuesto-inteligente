@@ -173,8 +173,8 @@ src/
     currency.ts         # parseAmount y formatCurrency
     supabase/           # Clientes Supabase (server, client, middleware)
 public/
-  icon-192.png          # Icono PWA 192x192
-  icon-512.png          # Icono PWA 512x512
+  icon-sprout-192.png   # Icono PWA 192x192
+  icon-sprout-512.png   # Icono PWA 512x512
   manifest.json         # Web App Manifest
   register-sw.js        # Registro del Service Worker
   sw.js                 # Service Worker (solo recursos públicos permitidos)

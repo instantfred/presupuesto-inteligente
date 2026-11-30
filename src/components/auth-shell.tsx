@@ -39,7 +39,7 @@ export function AuthShell({
               className="absolute inset-0 rounded-3xl bg-brand opacity-30 blur-xl"
             />
             <Image
-              src="/icon-192.png"
+              src="/icon-sprout-192.png"
               alt=""
               width={72}
               height={72}

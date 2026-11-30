@@ -26,8 +26,8 @@ export const metadata: Metadata = {
     title: "Presupuesto",
   },
   icons: {
-    icon: "/icon-192.png",
-    apple: "/apple-touch-icon.png",
+    icon: "/icon-sprout-192.png",
+    apple: "/apple-touch-icon-sprout.png",
   },
 };
 

@@ -75,7 +75,7 @@ export function DashboardNav() {
         (top-[calc(3rem+env(safe-area-inset-top))] en Movimientos).
       */}
       <header className="dashboard-mobile-header fixed top-0 left-0 right-0 bg-card/80 backdrop-blur-xl border-b border-border/50 flex items-center gap-2.5 h-[calc(3rem+env(safe-area-inset-top))] md:hidden z-50 px-4 pt-safe">
-        <Image src="/icon-192.png" alt="Presupuesto" width={28} height={28} className="rounded-lg" />
+        <Image src="/icon-sprout-192.png" alt="Presupuesto" width={28} height={28} className="rounded-lg" />
         <span className="font-heading font-bold text-sm tracking-tight">Presupuesto Inteligente</span>
         {groupName && <span className="dashboard-mobile-group truncate" title={groupName}>{groupName}</span>}
       </header>
@@ -177,7 +177,7 @@ export function DashboardNav() {
       <nav aria-label="Navegación principal" className="dashboard-sidebar hidden md:flex fixed left-0 top-0 bottom-0 z-40 w-56 bg-card border-r border-border/50 flex-col p-5">
         <div className="flex items-center gap-2.5 mb-10">
           <div className="h-9 w-9 bg-zinc-900 rounded-xl flex items-center justify-center overflow-hidden shrink-0">
-            <Image src="/icon-192.png" alt="Presupuesto" width={36} height={36} className="object-contain" />
+            <Image src="/icon-sprout-192.png" alt="Presupuesto" width={36} height={36} className="object-contain" />
           </div>
           <div className="min-w-0">
             <span className="block font-heading font-semibold text-base tracking-tight leading-tight">Presupuesto</span>
