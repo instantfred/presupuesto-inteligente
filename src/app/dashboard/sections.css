@@ -121,6 +121,30 @@
 }
 .envelopes-workspace .budget-envelope-row[data-tone="danger"] .budget-env-available { color: var(--summary-negative); }
 
+/* Grupos de sobres: la cabecera conserva el saldo y las alertas al contraer. */
+.envelope-group-controls { display: flex; justify-content: flex-end; gap: .25rem 1rem; flex-wrap: wrap; margin-bottom: .5rem; }
+.envelope-group-controls button { min-height: 2.75rem; padding: .375rem .25rem; font-size: .75rem; color: var(--budget-quiet); }
+.envelope-group-controls button:disabled { opacity: .45; cursor: default; }
+.envelopes-workspace .budget-envelope-accordion > h3 { display: block; padding: 0; }
+.envelope-group-trigger { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1rem; width: 100%; min-height: 3rem; padding: .625rem 0; text-align: start; border-radius: .25rem; }
+.envelope-group-trigger:hover { background: var(--secondary); }
+.envelope-group-trigger:focus-visible,.envelope-group-controls button:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
+.envelope-group-identity { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+.envelope-group-name { min-width: 0; overflow-wrap: anywhere; }
+.envelope-group-dot { width: .5rem; height: .5rem; flex-shrink: 0; border-radius: 50%; }
+.envelope-group-chevron { width: 1rem; height: 1rem; flex-shrink: 0; transition: transform .18s ease; }
+.envelope-group-trigger[aria-expanded=false] .envelope-group-chevron { transform: rotate(-90deg); }
+.envelope-group-summary { display: flex; align-items: center; gap: .25rem .875rem; flex-wrap: wrap; min-width: 0; font-size: .6875rem; font-weight: 400; }
+.envelope-group-balance { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.envelope-group-warning { display: inline-flex; align-items: center; gap: .25rem; }
+.envelope-group-negative,.envelope-group-warning { color: var(--summary-negative); }
+.envelope-group-warning svg { width: .875rem; height: .875rem; flex-shrink: 0; }
+@container budget-page (width < 660px) {
+  .envelope-group-trigger { display: grid; grid-template-columns: minmax(0,1fr); }
+  .envelope-group-summary { padding-inline-start: 1.5rem; }
+}
+@media (prefers-reduced-motion: reduce) { .envelope-group-chevron { transition: none; } }
+
 /* Movimientos */
 .transactions-workspace .transactions-summary {
   display: grid;

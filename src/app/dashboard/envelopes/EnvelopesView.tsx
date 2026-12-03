@@ -20,6 +20,7 @@ import { DashboardSkeleton } from '@/components/skeletons'
 import { useMyRole } from '@/hooks/use-my-role'
 import { PaceCard } from '@/components/pace-card'
 import { BudgetEnvelopeRow } from '@/components/budget-envelope-row'
+import { EnvelopeGroups } from '@/components/envelope-groups'
 import { BudgetPageHeader } from '@/components/budget-page-header'
 import { useTransactionsChanged } from '@/hooks/use-transactions-changed'
 import { periodPace } from '@/utils/pace'
@@ -301,19 +302,20 @@ export function EnvelopesView() {
         {subcategories.length === 0 ? (
           <Card><CardContent className="p-8 text-center"><Wallet className="mx-auto mb-3 h-10 w-10 text-muted-foreground/40" /><p className="mb-3 text-sm text-muted-foreground">No hay subcategorías de gasto para asignar sobres.</p>{canEdit && <Link href="/dashboard/categories"><Button variant="outline" className="budget-secondary-action">Crear subcategorías</Button></Link>}</CardContent></Card>
         ) : (
-          <>
-            <div className="budget-envelope-table-head" aria-hidden="true"><span>Categoría</span><span>Asignado</span><span>Gastado</span><span>Disponible</span></div>
-            {parentCategories.map(parent => {
+          <EnvelopeGroups currency={currency} decimals={decimals} groups={parentCategories.flatMap(parent => {
               const children = subcategories.filter(category => category.parent_id === parent.id)
-              if (!children.length) return null
-              return <section key={parent.id} className="budget-envelope-group" aria-label={parent.name}>
-                <h3><span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: parent.color }} aria-hidden="true" />{parent.icon && <span aria-hidden="true">{parent.icon}</span>}{parent.name}</h3>
-                {children.map(category => <BudgetEnvelopeRow key={`${budget.id}:${category.id}`} budgetId={budget.id} category={category}
-                  envelope={envelopeMap.get(category.id)} spent={getSpent(category.id)} paceFraction={paceFraction} currency={currency} decimals={decimals} canEdit={canEdit}
-                  onSave={handleSaveEnvelope} onToggleClosed={handleToggleClosed} onDelete={handleDeleteEnvelope} />)}
-              </section>
-            })}
-          </>
+              if (!children.length) return []
+              const balances = children.map(category => ({ category, envelope: envelopeMap.get(category.id), spent: getSpent(category.id) }))
+              return [{
+                ...parent,
+                envelopeCount: balances.filter(item => item.envelope).length,
+                available: balances.reduce((sum, item) => sum + parseAmount(item.envelope?.assigned_amount ?? 0) - item.spent, 0),
+                overdrawnCount: balances.filter(item => item.spent - parseAmount(item.envelope?.assigned_amount ?? 0) > 0.005).length,
+                content: balances.map(({ category, envelope, spent }) => <BudgetEnvelopeRow key={`${budget.id}:${category.id}`} budgetId={budget.id} category={category}
+                  envelope={envelope} spent={spent} paceFraction={paceFraction} currency={currency} decimals={decimals} canEdit={canEdit}
+                  onSave={handleSaveEnvelope} onToggleClosed={handleToggleClosed} onDelete={handleDeleteEnvelope} />),
+              }]
+            })} />
         )}
         {envelopes.length > 0 && <div className="budget-envelope-footer">
           {canEdit && envelopes.some(envelope => !envelope.closed) && <Button variant="ghost" className="budget-secondary-action text-muted-foreground" disabled={closingAll} onClick={handleCloseAll}><Lock aria-hidden="true" className="h-3.5 w-3.5" />{closingAll ? 'Cerrando…' : 'Cerrar sobres del período'}</Button>}
