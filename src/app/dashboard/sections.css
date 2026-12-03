@@ -292,12 +292,18 @@
   }
 }
 
-@container budget-page (max-width: 579px) {
-  .envelopes-workspace .budget-envelope-grid { gap: .125rem .625rem; grid-template-columns: minmax(0, 1fr) minmax(0, .65fr); }
-  .envelopes-workspace .budget-envelope-row:has(.budget-envelope-edit) .budget-envelope-grid { padding-inline-end: 2.85rem; }
-  .envelopes-workspace .budget-env-identity { grid-column: 1; grid-row: 1 / 3; padding-inline-end: 0; }
-  .envelopes-workspace .budget-env-available { grid-column: 2; grid-row: 1; align-self: end; }
-  .envelopes-workspace .budget-env-assigned { grid-column: 2; grid-row: 2; text-align: end; align-self: start; overflow-wrap: anywhere; }
+@container budget-page (width < 660px) {
+  /* Editar comparte sólo la cabecera; el resto del sobre recupera todo el ancho. */
+  .envelopes-workspace .budget-expense-heading { display: block; position: relative; }
+  .envelopes-workspace .budget-envelope-edit { position: absolute; top: 0; inset-inline-end: 0; }
+  .envelopes-workspace .budget-envelope-grid { gap: .75rem 1rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .envelopes-workspace .budget-envelope-row:has(.budget-envelope-edit) .budget-envelope-grid { padding-inline-end: 0; }
+  .envelopes-workspace .budget-envelope-row:has(.budget-envelope-edit) .budget-envelope-name { padding-inline-end: 3.25rem; }
+  .envelopes-workspace .budget-envelope-name { min-height: 2.75rem; }
+  .envelopes-workspace .budget-envelope-name .budget-category-icon { align-self: center; }
+  .envelopes-workspace .budget-env-identity { grid-column: 1 / -1; grid-row: auto; padding-inline-end: 0; }
+  .envelopes-workspace .budget-env-available { grid-column: 2; grid-row: 2; align-self: center; }
+  .envelopes-workspace .budget-env-assigned { grid-column: 1; grid-row: 2; text-align: start; align-self: center; overflow-wrap: anywhere; }
 }
 
 @media (max-width: 47.999rem) {

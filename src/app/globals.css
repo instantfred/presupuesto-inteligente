@@ -491,9 +491,48 @@ select.budget-period-select:disabled { opacity: 1; }
 .budget-envelope-row[data-tone=danger] { --budget-meter-color: var(--danger); }
 .budget-envelope-row[data-tone=info] { --budget-meter-color: var(--info); }
 .budget-envelope-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: center; gap: .75rem 1rem; }
-.budget-env-identity { grid-column: 1 / -1; padding-right: 3rem; min-width: 0; }
+.budget-expense-heading { display: grid; grid-template-columns: minmax(0,1fr) 2.75rem; align-items: end; gap: .75rem; }
+.budget-env-identity { grid-column: 1 / -1; min-width: 0; }
 .budget-envelope-grid-readonly .budget-env-identity { padding-right: 0; }
+.budget-env-description { display: block; min-width: 0; flex: 1; }
+.budget-env-with-bonsai { display: flex; align-items: center; gap: .75rem; }
+.budget-bonsai-status { display: block; margin-top: .25rem; color: var(--budget-quiet); font-size: .6875rem; }
+.budget-bonsai-status[data-state=attention] { color: var(--caution-foreground); }
+.budget-bonsai-status[data-state=overdrawn] { color: var(--danger-foreground); }
+.budget-bonsai-status[data-state=recovering],.budget-bonsai-status[data-state=blooming] { color: var(--positive-foreground); }
+.envelope-bonsai {
+  --bonsai-leaf: light-dark(#609b70, #6fa883);
+  --bonsai-lit: light-dark(#9bc394, #b2d3a3);
+  --bonsai-bark: light-dark(#77654f, #baa38b);
+  --bonsai-pot: light-dark(#80948c, #8fa69b);
+  --bonsai-flower: light-dark(#df9baf, #e8b8c9);
+  --bonsai-foliage: var(--bonsai-leaf);
+  --bonsai-highlight: var(--bonsai-lit);
+  color-scheme: light;
+  display: block; width: 5rem; height: 5rem; flex-shrink: 0; overflow: visible;
+}
+.dark .envelope-bonsai { color-scheme: dark; }
+.envelope-bonsai[data-state=attention] { --bonsai-foliage: color-mix(in srgb, var(--bonsai-leaf) 60%, var(--caution-foreground)); --bonsai-highlight: color-mix(in srgb, var(--bonsai-lit) 65%, var(--caution-foreground)); }
+.envelope-bonsai[data-state=overdrawn] { --bonsai-foliage: color-mix(in srgb, var(--bonsai-bark) 65%, var(--caution-foreground)); --bonsai-highlight: var(--caution-foreground); }
+.bonsai-growth { transform-origin: 88px 116px; transform: scale(var(--bonsai-growth, 1)); transition: transform .9s ease; }
+.bonsai-crown { transform-origin: 88px 116px; animation: bonsai-sway 6s ease-in-out -2s infinite alternate paused; }
+.bonsai-sprig { transform-box: fill-box; transform-origin: 50% 90%; animation: bonsai-breathe 4.4s ease-in-out infinite alternate paused; }
+.bonsai-blossom { transform-box: fill-box; transform-origin: center; animation: bonsai-flower 5s ease-in-out infinite alternate paused; }
+.envelope-bonsai[data-playing=true] :is(.bonsai-crown, .bonsai-sprig, .bonsai-blossom) { animation-play-state: running; }
+.envelope-bonsai[data-motion=off] :is(.bonsai-crown, .bonsai-sprig, .bonsai-blossom) { animation: none; }
+.envelope-bonsai[data-motion=off] .bonsai-growth { transition: none; }
+@keyframes bonsai-sway { from { transform: rotate(-1deg); } to { transform: rotate(1.3deg); } }
+@keyframes bonsai-breathe { from { transform: rotate(-1.5deg); } to { transform: rotate(1.5deg); } }
+@keyframes bonsai-flower { from { transform: rotate(-4deg) scale(.98); } to { transform: rotate(5deg) scale(1.025); } }
+@media (prefers-reduced-motion: reduce) {
+  .envelope-bonsai :is(.bonsai-crown, .bonsai-sprig, .bonsai-blossom) { animation: none !important; }
+  .envelope-bonsai .bonsai-growth { transition: none; }
+}
+@media (max-width: 380px) { .budget-env-with-bonsai { gap: .5rem; } .envelope-bonsai { width: 4rem; height: 4rem; } }
 .budget-envelope-name { display: flex; align-items: center; gap: .5rem; font-size: .8125rem; }
+.budget-envelope-title { min-width: 0; overflow-wrap: break-word; word-break: normal; }
+.budget-envelope-name .budget-category-icon { width: 1.25rem; height: 1.25rem; align-self: flex-start; margin-top: .0625rem; background: none; border-radius: 0; }
+.budget-envelope-name > svg { flex-shrink: 0; }
 .budget-envelope-chevron { transition: transform .15s; }
 .budget-expense-trigger[aria-expanded=true] .budget-envelope-chevron { transform: rotate(180deg); }
 .budget-envelope-caption { display: block; color: var(--budget-quiet); font-size: .6875rem; margin: .375rem 0 0; }
@@ -504,7 +543,7 @@ select.budget-period-select:disabled { opacity: 1; }
 .budget-envelope-row[data-tone=danger] .budget-env-available { color: var(--danger-foreground); }
 .budget-mobile-label { display: block; font-size: .6875rem; font-weight: 400; color: var(--budget-quiet); margin-bottom: .125rem; }
 .budget-env-assigned .budget-mobile-label { display: none; }
-.budget-envelope-edit { position: absolute; top: .875rem; right: 0; width: 2.75rem; min-height: 2.75rem; padding: 0; border: 1px solid var(--budget-line); border-radius: .625rem; color: var(--budget-quiet); }
+.budget-envelope-edit { width: 2.75rem; min-height: 2.75rem; padding: 0; border: 1px solid var(--budget-line); border-radius: .625rem; color: var(--budget-quiet); }
 .budget-meter-wrap { display: block; position: relative; margin-top: .625rem; }
 .budget-meter { display: block; height: .3125rem; border-radius: 1rem; background: var(--neutral-soft); overflow: hidden; }
 .budget-meter > span { display: block; height: 100%; border-radius: inherit; background: var(--budget-meter-color, var(--brand)); }
@@ -532,7 +571,10 @@ select.budget-period-select:disabled { opacity: 1; }
   .budget-envelope-fields { grid-template-columns: minmax(0,.7fr) minmax(0,1.3fr); }
 }
 @container budget-page (min-width: 660px) {
-  .budget-envelope-grid,.budget-envelope-table-head { grid-template-columns: minmax(0,1.4fr) repeat(3,minmax(0,.8fr)); gap: 1rem; padding-right: 3.5rem; }
+  .budget-envelope-grid,.budget-envelope-table-head { grid-template-columns: minmax(0,1.8fr) repeat(3,minmax(0,.8fr)); gap: 1rem; }
+  .budget-envelope-table-head { padding-right: 3.5rem; }
+  .budget-expense-heading { align-items: center; }
+  .envelope-bonsai { width: 6rem; height: 6rem; }
   .budget-envelope-table-head { display: grid; font-size: .6875rem; color: var(--budget-quiet); text-transform: uppercase; letter-spacing: .05em; padding-bottom: .875rem; border-bottom: 1px solid var(--budget-line); }
   .budget-envelope-table-head span:not(:first-child) { text-align: right; }
   .budget-env-identity { grid-column: auto; padding-right: 0; }
@@ -540,6 +582,14 @@ select.budget-period-select:disabled { opacity: 1; }
   .budget-env-spent { display: block; }
   .budget-mobile-label,.budget-assigned-suffix,.budget-mobile-spent { display: none; }
   .budget-env-identity .budget-meter-wrap { max-width: 12rem; }
+}
+@container budget-page (width < 660px) {
+  /* El título usa todo el ancho: ni el bonsái ni sus estados lo comprimen. */
+  .budget-env-with-bonsai { display: grid; grid-template-columns: 4rem minmax(0,1fr); gap: .375rem .75rem; }
+  .budget-env-with-bonsai .budget-env-description { display: contents; }
+  .budget-env-with-bonsai .budget-envelope-name { grid-column: 1 / -1; }
+  .budget-env-with-bonsai > .envelope-bonsai { grid-column: 1; grid-row: 2 / 5; width: 4rem; height: 4rem; }
+  .budget-env-with-bonsai :is(.budget-envelope-caption, .budget-bonsai-status, .budget-meter-wrap) { grid-column: 2; margin: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .budget-envelope-chevron { transition: none; } }
 

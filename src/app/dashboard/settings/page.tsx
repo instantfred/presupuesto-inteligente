@@ -2,6 +2,7 @@ import type { Database } from '@/types/database'
 import { createClient } from '@/utils/supabase/server'
 import { redirect } from 'next/navigation'
 import { SettingsForm } from './SettingsForm'
+import { BonsaiSettings } from './BonsaiSettings'
 import { MembersCard } from './MembersCard'
 import { GroupSwitcher, type MyGroup } from './GroupSwitcher'
 import { isGroupAdmin, type Role } from '@/utils/roles'
@@ -50,6 +51,8 @@ export default async function SettingsPage() {
       <header className="budget-page-header"><h1>Ajustes</h1></header>
 
       {groups.length > 0 && <GroupSwitcher groups={groups} />}
+
+      <BonsaiSettings />
 
       <SettingsForm
         initialCurrency={initialCurrency}
